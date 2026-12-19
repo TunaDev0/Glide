@@ -58,6 +58,15 @@ The beta is ad-hoc signed and is not notarized by Apple. See the installation in
 Windows installer: in preparation.
 EOF
 fi
+# The release tag must contain the application source, not just release assets.
+# Commit the version bump first; the tag is pushed before the GitHub release.
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if ! git diff --quiet || ! git diff --cached --quiet; then
+    echo "Commit the source and version bump before publishing." >&2
+    exit 1
+  fi
+  git push origin "HEAD:refs/tags/v$version"
+fi
 assets=("$root/Glide.dmg" "$root/Glide.zip" "$root/macos.glide" "$root/macos.manifest" "$root/SHA256SUMS.txt")
 if [[ -f "$root/windows.glide" && -f "$root/windows.manifest" ]]; then
   assets+=("$root/windows.glide" "$root/windows.manifest")

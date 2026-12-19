@@ -13,7 +13,7 @@ scripts/package-mac.sh
 scripts/publish-github.sh
 ```
 
-Lo script verifica ZIP, app, manifest e payload, crea `Glide.dmg` e `SHA256SUMS.txt`, quindi crea o aggiorna la release `v<versione>` su `TunaDev0/glide-app`. Per un’altra organizzazione imposta `GLIDE_GITHUB_REPO`. Quando esiste un installer Windows verificato, firma prima `node scripts/release.mjs windows /percorso/Glide_<versione>_x64-setup.exe`; i file `windows.glide` e `windows.manifest` vengono inclusi automaticamente.
+Lo script verifica ZIP, app, manifest e payload, crea `Glide.dmg` e `SHA256SUMS.txt`, quindi crea o aggiorna la release `v<versione>` su `TunaDev0/glide-app`. Prima committa la versione nei sorgenti: lo script pubblica il tag dalla revisione `HEAD`, così anche “Source code” contiene l’app completa. Per un’altra organizzazione imposta `GLIDE_GITHUB_REPO`. Quando esiste un installer Windows verificato, firma prima `node scripts/release.mjs windows /percorso/Glide_<versione>_x64-setup.exe`; i file `windows.glide` e `windows.manifest` vengono inclusi automaticamente.
 
 ## Distribuzione senza Internet
 
