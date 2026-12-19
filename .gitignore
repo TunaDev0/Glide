@@ -6,6 +6,9 @@ target
 src-tauri/gen
 
 .glide-signing/
+*.pem
+identity.json
+state.json
 releases/
 landing/
 .taste-skill/

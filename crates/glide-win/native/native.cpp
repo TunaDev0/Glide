@@ -616,7 +616,13 @@ extern "C" void glide_native_inject_scroll_ex(int32_t dx, int32_t dy, int32_t co
     // macOS sends pixel deltas (trackpad) or notches (wheel). Windows wants
     // wheel units: 120 per notch, and roughly 40 px of scrolling per notch.
     int scale = continuous ? 3 : 120;
-    post_wheel(dx * scale, dy * scale);
+    int64_t scaled_x = (int64_t)dx * (int64_t)scale;
+    int64_t scaled_y = (int64_t)dy * (int64_t)scale;
+    if (scaled_x > INT32_MAX) scaled_x = INT32_MAX;
+    if (scaled_x < INT32_MIN) scaled_x = INT32_MIN;
+    if (scaled_y > INT32_MAX) scaled_y = INT32_MAX;
+    if (scaled_y < INT32_MIN) scaled_y = INT32_MIN;
+    post_wheel((int32_t)scaled_x, (int32_t)scaled_y);
 }
 
 extern "C" void glide_native_inject_key(uint16_t keycode, uint8_t action, uint64_t flags, bool is_modifier) {
@@ -926,6 +932,11 @@ extern "C" uint16_t* glide_clipboard_read_utf8(void) {
         return nullptr;
     }
     size_t len = wcslen(data);
+    if (len > 256 * 1024) {
+        GlobalUnlock(handle);
+        CloseClipboard();
+        return nullptr;
+    }
     uint16_t* out = (uint16_t*)std::malloc((len + 1) * sizeof(uint16_t));
     if (out) std::memcpy(out, data, (len + 1) * sizeof(wchar_t));
     GlobalUnlock(handle);
@@ -948,6 +959,11 @@ extern "C" int32_t glide_clipboard_write_utf8(const uint16_t* utf16) {
         return 0;
     }
     wchar_t* dst = (wchar_t*)GlobalLock(mem);
+    if (!dst) {
+        GlobalFree(mem);
+        CloseClipboard();
+        return 0;
+    }
     std::memcpy(dst, utf16, (len + 1) * sizeof(wchar_t));
     GlobalUnlock(mem);
     SetClipboardData(CF_UNICODETEXT, mem);

@@ -41,6 +41,7 @@ function makeActions(): GlideApi {
     retryNow: snap,
     updateSettings: snap,
     forgetDevice: snap,
+    allowControl: snap,
     dismissNotice: snap,
     dismissError: snap,
     quit: noop,
@@ -190,6 +191,15 @@ describe("ReadyView", () => {
     expect(container.querySelectorAll(".desk-tile")).toHaveLength(25);
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi computer" }));
     expect(actions.browse).toHaveBeenCalledOnce();
+  });
+
+  it("asks before a newly paired computer can control this one", () => {
+    const actions = makeActions();
+    const snapshot = withPhase({ kind: "ready" });
+    snapshot.devices[0] = { ...snapshot.devices[0], allowControl: false };
+    render(<ReadyView snapshot={snapshot} actions={actions} onOpenSettings={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Consenti controllo" }));
+    expect(actions.allowControl).toHaveBeenCalledWith(snapshot.devices[0].deviceId);
   });
 
   it("shows the desk with every computer and starts remote control", () => {

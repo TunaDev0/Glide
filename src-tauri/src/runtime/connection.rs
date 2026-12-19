@@ -11,6 +11,7 @@ use tokio::sync::mpsc;
 pub const DENY_BUSY_PEER: &str = "sessionBusyPeer";
 pub const DENY_BUSY_DEVICE: &str = "sessionBusyDevice";
 pub const DENY_MISSING_PERMISSIONS: &str = "missingPermissions";
+pub const DENY_CONTROL_NOT_ALLOWED: &str = "controlNotAllowed";
 
 /// Maps the Italian text sent by Glide 0.3.0 / 1.0.0 peers to a reason code,
 /// so a new build can localize denials coming from an older computer.
@@ -215,18 +216,27 @@ impl Runtime {
     fn adopt_pairing(&mut self, addr: SocketAddr, est: Established, host: bool) -> bool {
         let hello = est.hello.clone();
         let peer_id = hello.device_id.clone();
+        if matches!(self.stage, Stage::Remote | Stage::Paused | Stage::Pairing) {
+            return false;
+        }
+        let now = now_ms();
+        self.pairing_starts
+            .retain(|started| now.saturating_sub(*started) < guard::PAIRING_WINDOW_MS);
+        if !guard::pairing_rate_allows(&self.pairing_starts, now) {
+            return false;
+        }
         if self.store.has_peer(&peer_id) {
             return false;
         }
         if self.conns.contains_key(&peer_id) || self.pairing.is_some() {
             return false;
         }
+        self.pairing_starts.push(now);
         if self.dialing.contains(&peer_id) && self.should_dial(&peer_id) {
             // Both computers started pairing: the lower id keeps its outgoing dial.
             return false;
         }
         let code = pairing_code(&est.channel_binding, &self.identity.device_id, &hello.device_id);
-        let now = now_ms();
         let peer = hello.summary();
         let invite_id = format!("inv-{now}");
         self.adopt_connection(addr, est, HelloMode::Pair);
@@ -271,6 +281,7 @@ impl Runtime {
                 screen_width: self.peer_screen_dims(&peer_id).0,
                 screen_height: self.peer_screen_dims(&peer_id).1,
                 monitors: self.peer_monitor_list(&peer_id),
+                allow_control: false,
             });
             let _ = self.store.save(&self.dir);
         }
@@ -331,10 +342,20 @@ impl Runtime {
                 .unwrap_or_default(),
         };
         self.dialing.remove(&peer_id);
+        let intended = self.manual_dial.clone();
         self.manual_dial = None;
         self.pending.retain(|item| item != "connection" && item != "pairing");
         match mode {
             HelloMode::Pair => match result {
+                Ok(est) if intended.as_deref().is_some_and(|id| id != est.hello.device_id) => {
+                    self.set_notice_key(
+                        "warning",
+                        "notice.pairingIdentityMismatch",
+                        Vec::new(),
+                        "Il computer raggiunto non è quello selezionato.",
+                    );
+                    true
+                }
                 Ok(est) => self.adopt_pairing(addr, est, true),
                 Err(_) => {
                     if self.conns.contains_key(&peer_id) {
@@ -392,6 +413,18 @@ impl Runtime {
             conn.last_rx = Instant::now();
         }
 
+        if mode != HelloMode::Session
+            && !matches!(
+                &message,
+                WireMessage::PairConfirm
+                    | WireMessage::PairReject
+                    | WireMessage::PairSaved
+                    | WireMessage::Ping { .. }
+                    | WireMessage::Pong { .. }
+            )
+        {
+            return false;
+        }
         let event=match &message {
             WireMessage::EnterRequest{..}=>"enter_request",
             WireMessage::EnterGrant=>"enter_grant",
@@ -473,6 +506,15 @@ impl Runtime {
                 false
             }
             WireMessage::PairConfirm => {
+                let Some(pairing) = self.pairing.as_ref() else {
+                    return false;
+                };
+                if !guard::pairing_message_allowed(
+                    pairing.peer.device_id == peer_id,
+                    now_ms() >= pairing.expires_at,
+                ) {
+                    return false;
+                }
                 if let Some(pairing) = &mut self.pairing {
                     pairing.peer_confirmed = true;
                 } else {
@@ -489,7 +531,10 @@ impl Runtime {
                 true
             }
             WireMessage::PairReject => {
-                if self.pairing.is_none() {
+                let Some(pairing) = self.pairing.as_ref() else {
+                    return false;
+                };
+                if pairing.peer.device_id != peer_id {
                     return false;
                 }
                 self.pairing = None;
@@ -499,12 +544,19 @@ impl Runtime {
                 true
             }
             WireMessage::PairSaved => {
-                if self.pairing.is_some() {
-                    self.finalize_pairing();
-                    true
-                } else {
-                    false
+                let Some(pairing) = self.pairing.as_ref() else {
+                    return false;
+                };
+                if !guard::pairing_may_finalize(
+                    pairing.peer.device_id == peer_id,
+                    pairing.local_confirmed,
+                    pairing.peer_confirmed,
+                    now_ms() >= pairing.expires_at,
+                ) {
+                    return false;
                 }
+                self.finalize_pairing();
+                true
             }
             WireMessage::SessionStart => self.handle_session_start(&peer_id),
             WireMessage::SessionStarted => {
@@ -554,6 +606,12 @@ impl Runtime {
                             vec![peer_name],
                             text,
                         ),
+                        DENY_CONTROL_NOT_ALLOWED => self.set_notice_key(
+                            "warning",
+                            "notice.sessionDenied.controlNotAllowed",
+                            vec![peer_name],
+                            text,
+                        ),
                         _ => self.set_notice("warning", text),
                     };
                     true
@@ -562,7 +620,7 @@ impl Runtime {
                 }
             }
             WireMessage::SessionPause => {
-                if matches!(self.stage, Stage::Remote) {
+                if matches!(self.stage, Stage::Remote) && self.session_lifecycle_from(&peer_id) {
                     self.pause_remote(false);
                     true
                 } else {
@@ -570,7 +628,7 @@ impl Runtime {
                 }
             }
             WireMessage::SessionResume => {
-                if matches!(self.stage, Stage::Paused) {
+                if matches!(self.stage, Stage::Paused) && self.session_lifecycle_from(&peer_id) {
                     self.resume_remote(false);
                     true
                 } else {
@@ -578,7 +636,9 @@ impl Runtime {
                 }
             }
             WireMessage::SessionEnd => {
-                if matches!(self.stage, Stage::Remote | Stage::Paused) {
+                if matches!(self.stage, Stage::Remote | Stage::Paused)
+                    && self.session_lifecycle_from(&peer_id)
+                {
                     self.stop_input();
                     self.pending.retain(|item| item != "session");
                     self.go_ready();
@@ -657,13 +717,13 @@ impl Runtime {
                 true
             }
             WireMessage::Move { dx, dy } => {
-                if matches!(self.input, InputMode::Receiving) {
-                    crate::platform::inject_move(dx, dy);
+                if self.accepts_remote_input(&peer_id) {
+                    crate::platform::inject_move(guard::clamp_delta(dx), guard::clamp_delta(dy));
                 }
                 false
             }
             WireMessage::Button { button, down } => {
-                if matches!(self.input, InputMode::Receiving) {
+                if self.accepts_remote_input(&peer_id) && button <= 4 {
                     crate::platform::inject_button(button, down);
                 }
                 false
@@ -675,8 +735,14 @@ impl Runtime {
                 phase,
                 momentum,
             } => {
-                if matches!(self.input, InputMode::Receiving) {
-                    crate::platform::inject_scroll(dx, dy, continuous, phase, momentum);
+                if self.accepts_remote_input(&peer_id) {
+                    crate::platform::inject_scroll(
+                        guard::clamp_delta(dx),
+                        guard::clamp_delta(dy),
+                        continuous,
+                        phase,
+                        momentum,
+                    );
                 }
                 false
             }
@@ -684,14 +750,14 @@ impl Runtime {
                 magnification,
                 phase,
             } => {
-                if matches!(self.input, InputMode::Receiving) {
-                    crate::platform::inject_gesture_zoom(magnification, phase);
+                if self.accepts_remote_input(&peer_id) && magnification.is_finite() {
+                    crate::platform::inject_gesture_zoom(magnification.clamp(-4.0, 4.0), phase);
                 }
                 false
             }
             WireMessage::GestureRotate { rotation, phase } => {
-                if matches!(self.input, InputMode::Receiving) {
-                    crate::platform::inject_gesture_rotate(rotation, phase);
+                if self.accepts_remote_input(&peer_id) && rotation.is_finite() {
+                    crate::platform::inject_gesture_rotate(rotation.clamp(-360.0, 360.0), phase);
                 }
                 false
             }
@@ -701,14 +767,14 @@ impl Runtime {
                 phase,
                 exit,
             } => {
-                if matches!(self.input, InputMode::Receiving) {
-                    crate::platform::inject_gesture_dock(motion, progress, phase, exit);
+                if self.accepts_remote_input(&peer_id) && progress.is_finite() {
+                    crate::platform::inject_gesture_dock(motion, progress.clamp(0.0, 1.0), phase, exit);
                 }
                 false
             }
             WireMessage::GestureSwipe { delta_x } => {
-                if matches!(self.input, InputMode::Receiving) {
-                    crate::platform::inject_gesture_swipe(delta_x);
+                if self.accepts_remote_input(&peer_id) && delta_x.is_finite() {
+                    crate::platform::inject_gesture_swipe(delta_x.clamp(-4.0, 4.0));
                 }
                 false
             }
@@ -719,7 +785,7 @@ impl Runtime {
                 flags,
                 is_modifier,
             } => {
-                if matches!(self.input, InputMode::Receiving) {
+                if self.accepts_remote_input(&peer_id) {
                     crate::platform::inject_key(keycode, action, flags, is_modifier);
                 }
                 false
@@ -807,9 +873,54 @@ impl Runtime {
         true
     }
 
+    fn accepts_remote_input(&self, peer_id: &str) -> bool {
+        guard::remote_input_allowed(
+            matches!(self.input, InputMode::Receiving),
+            self.control.as_ref().and_then(|control| control.target.as_deref()),
+            peer_id,
+        )
+    }
+
+    fn session_lifecycle_from(&self, peer_id: &str) -> bool {
+        let armed = self
+            .sessions
+            .get(peer_id)
+            .and_then(|session| session.stream_started_at)
+            .is_some();
+        guard::session_lifecycle_allowed(
+            self.is_controlled(),
+            self.control.as_ref().and_then(|control| control.target.as_deref()),
+            armed,
+            peer_id,
+        )
+    }
+
     fn handle_session_start(&mut self, peer_id: &str) -> bool {
         if !matches!(self.stage, Stage::Ready | Stage::Remote | Stage::Paused) {
             return false;
+        }
+        if !self
+            .store
+            .peer(peer_id)
+            .map(|peer| peer.allow_control)
+            .unwrap_or(false)
+        {
+            self.send_to(
+                peer_id,
+                WireMessage::SessionDeny {
+                    reason: "Il controllo remoto da questo computer non è ancora consentito."
+                        .to_string(),
+                    code: DENY_CONTROL_NOT_ALLOWED.to_string(),
+                },
+            );
+            let name = self.peer_name(peer_id);
+            self.set_notice_key(
+                "warning",
+                "notice.controlRequest",
+                vec![name.clone()],
+                format!("{name} chiede di controllare questo computer. Consenti il controllo da Glide."),
+            );
+            return true;
         }
         if self.is_controller() {
             if self.should_dial(peer_id) {

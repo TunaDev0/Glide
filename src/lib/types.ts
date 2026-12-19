@@ -73,6 +73,8 @@ export interface PairedDeviceView {
   screenWidth?: number;
   screenHeight?: number;
   monitors?: MonitorView[];
+  /** False until this computer allows the peer to control it. Absent on older snapshots. */
+  allowControl?: boolean;
 }
 
 export interface LayoutDeviceView {

@@ -125,6 +125,9 @@ const it = {
   "ready.reset": "Ripristina",
   "ready.resetTitle": "Ripristina la disposizione predefinita",
   "ready.add": "Aggiungi computer",
+  "ready.controlTitle": "{0} chiede di controllare questo computer",
+  "ready.controlBody": "Consenti il controllo solo se riconosci questo computer.",
+  "ready.controlAllow": "Consenti controllo",
   "ready.emergencyBefore": "Per interrompere il controllo in qualsiasi momento:",
   "key.option": "Opzione",
 
@@ -318,6 +321,11 @@ const it = {
   "notice.sessionDenied.busyPeer": "{0}: Un altro computer sta già controllando.",
   "notice.sessionDenied.missingPermissions":
     "{0}: Autorizzazioni mancanti su questo computer. Aprilo e completa la configurazione.",
+  "notice.sessionDenied.controlNotAllowed":
+    "{0}: Il controllo remoto non è ancora consentito su quel computer.",
+  "notice.controlRequest": "{0} chiede di controllare questo computer.",
+  "notice.controlAllowed": "Controllo consentito da {0}.",
+  "notice.pairingIdentityMismatch": "Il computer raggiunto non è quello selezionato.",
   "notice.unpairedAttempt": "Tentativo di connessione da {0} non associato.",
 };
 
@@ -435,6 +443,9 @@ const en: Record<TranslationKey, string> = {
   "ready.reset": "Reset layout",
   "ready.resetTitle": "Restore the default layout",
   "ready.add": "Add computer",
+  "ready.controlTitle": "{0} is asking to control this computer",
+  "ready.controlBody": "Allow control only if you recognize this computer.",
+  "ready.controlAllow": "Allow control",
   "ready.emergencyBefore": "To stop control at any time:",
   "key.option": "Option",
 
@@ -616,6 +627,11 @@ const en: Record<TranslationKey, string> = {
   "notice.sessionDenied.busyPeer": "{0}: Another computer is already in control.",
   "notice.sessionDenied.missingPermissions":
     "{0}: Missing permissions on this computer. Open Glide and finish setup.",
+  "notice.sessionDenied.controlNotAllowed":
+    "{0}: Remote control is not allowed on that computer yet.",
+  "notice.controlRequest": "{0} is asking to control this computer.",
+  "notice.controlAllowed": "Control allowed from {0}.",
+  "notice.pairingIdentityMismatch": "The computer that answered is not the one you selected.",
   "notice.unpairedAttempt": "Connection attempt from unpaired {0}.",
 };
 

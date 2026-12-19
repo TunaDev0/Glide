@@ -1281,6 +1281,7 @@ extern "C" char* glide_clipboard_read_utf8(void) {
         if (text == nil) return nullptr;
         const char* utf8 = text.UTF8String;
         if (utf8 == nullptr) return nullptr;
+        if (strlen(utf8) > 256 * 1024) return nullptr;
         return strdup(utf8);
     }
 }

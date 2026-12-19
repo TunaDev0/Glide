@@ -244,6 +244,11 @@ pub fn spawn_accept_loop(
         loop {
             match listener.accept().await {
                 Ok((tcp, addr)) => {
+                    let allow_loopback =
+                        std::env::var("GLIDE_ALLOW_LOOPBACK").ok().as_deref() == Some("1");
+                    if !glide_net::is_allowed_source(addr.ip(), allow_loopback) {
+                        continue;
+                    }
                     let identity = identity.clone();
                     let local = local.clone();
                     let events = events.clone();

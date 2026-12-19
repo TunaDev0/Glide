@@ -367,6 +367,14 @@ export const demoApi = {
     }
     return next;
   },
+  async allowControl(deviceId: string): Promise<Snapshot> {
+    return emit({
+      ...current,
+      devices: current.devices.map((device) =>
+        device.deviceId === deviceId ? { ...device, allowControl: true } : device,
+      ),
+    });
+  },
   async forgetDevice(deviceId: string): Promise<Snapshot> {
     const next = emit({
       ...current,

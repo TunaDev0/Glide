@@ -3,6 +3,7 @@
 
 pub mod clipboard;
 pub mod connection;
+pub mod guard;
 pub mod input;
 pub mod net;
 pub mod updates;
@@ -56,6 +57,7 @@ pub enum Command {
     RetryNow,
     UpdateSettings { patch: SettingsPatchInput },
     ForgetDevice { device_id: String },
+    AllowControl { device_id: String },
     DismissNotice { id: String },
     DismissError,
     DownloadUpdate(String),
@@ -297,6 +299,7 @@ pub struct Runtime {
     pub notice_at: Option<Instant>,
     pub discovered: HashMap<String, PeerEntry>,
     pub pairing: Option<PairingState>,
+    pub pairing_starts: Vec<u64>,
     pub conns: HashMap<String, ActiveConn>,
     pub sessions: HashMap<String, SessionState>,
     pub peer_permissions: HashMap<String, PermissionsView>,
@@ -369,6 +372,7 @@ impl Runtime {
             notice_at: None,
             discovered: HashMap::new(),
             pairing: None,
+            pairing_starts: Vec::new(),
             conns: HashMap::new(),
             sessions: HashMap::new(),
             peer_permissions: HashMap::new(),
@@ -394,7 +398,8 @@ impl Runtime {
             tcp_port,
             next_conn_id: 1,
             shutdown: false,
-            e2e_auto: std::env::var("GLIDE_E2E_AUTO").ok().as_deref() == Some("1"),
+            e2e_auto: cfg!(debug_assertions)
+                && std::env::var("GLIDE_E2E_AUTO").ok().as_deref() == Some("1"),
             trace: std::env::var("GLIDE_TRACE").ok().as_deref() == Some("1"),
             last_trace: "",
         };
@@ -703,6 +708,7 @@ impl Runtime {
                     screen_width,
                     screen_height,
                     monitors: monitor_views(&self.peer_monitor_list(&peer.device_id)),
+                    allow_control: peer.allow_control,
                 }
             })
             .collect()
@@ -1166,7 +1172,11 @@ impl Runtime {
     }
 
     pub fn broadcast(&self, message: WireMessage) {
+        let clipboard = matches!(message, WireMessage::Clipboard { .. });
         for id in self.session_conn_ids() {
+            if clipboard && self.peer_clipboard_enabled.get(&id) == Some(&false) {
+                continue;
+            }
             self.send_to(&id, message.clone());
         }
     }
@@ -1374,6 +1384,7 @@ impl Runtime {
             Command::RetryNow => self.retry_now(),
             Command::UpdateSettings { patch } => self.update_settings(patch).await,
             Command::ForgetDevice { device_id } => self.forget_device(&device_id),
+            Command::AllowControl { device_id } => self.allow_control(&device_id),
             Command::DismissNotice { id } => {
                 if self.notice.as_ref().map(|n| n.id == id).unwrap_or(false) {
                     self.clear_notice();
@@ -1429,6 +1440,9 @@ impl Runtime {
         if pairing.invite_id != invite_id {
             return;
         }
+        if now_ms() >= pairing.expires_at {
+            return;
+        }
         if decision == "reject" {
             let peer_id = pairing.peer.device_id.clone();
             self.send_to(&peer_id, WireMessage::PairReject);
@@ -1436,6 +1450,9 @@ impl Runtime {
             self.close_pairing_connection();
             self.sync_stage();
             self.set_notice_key("info", "notice.pairingRejectedByYou", Vec::new(), "Hai rifiutato l'associazione.");
+            return;
+        }
+        if decision != "confirm" {
             return;
         }
         pairing.local_confirmed = true;
@@ -1449,6 +1466,21 @@ impl Runtime {
         {
             self.finalize_pairing();
         }
+    }
+
+    fn allow_control(&mut self, device_id: &str) {
+        let Some(peer) = self.store.peer_mut(device_id) else {
+            return;
+        };
+        peer.allow_control = true;
+        let name = peer.name.clone();
+        let _ = self.store.save(&self.dir);
+        self.set_notice_key(
+            "success",
+            "notice.controlAllowed",
+            vec![name.clone()],
+            format!("Controllo consentito da {name}."),
+        );
     }
 
     pub fn forget_device(&mut self, device_id: &str) {
@@ -1750,6 +1782,10 @@ impl Runtime {
                 }
             }
             Stage::Ready if !self.pending.iter().any(|item| item == "session") => {
+                let ids: Vec<String> = self.store.peers.iter().map(|peer| peer.device_id.clone()).collect();
+                for id in ids {
+                    self.allow_control(&id);
+                }
                 self.start_remote();
             }
             _ => {}

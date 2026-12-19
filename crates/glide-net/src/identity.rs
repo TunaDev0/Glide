@@ -33,10 +33,48 @@ pub fn default_data_dir() -> PathBuf {
 
 pub fn ensure_private_dir(dir: &Path) -> Result<()> {
     fs::create_dir_all(dir).with_context(|| format!("creo la cartella dati {}", dir.display()))?;
+    restrict_private_path(dir, true)?;
+    Ok(())
+}
+
+fn restrict_private_path(path: &Path, directory: bool) -> Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).ok();
+        let mode = if directory { 0o700 } else { 0o600 };
+        fs::set_permissions(path, fs::Permissions::from_mode(mode))
+            .with_context(|| format!("permessi privati per {}", path.display()))?;
+    }
+    #[cfg(windows)]
+    {
+        let user = std::env::var("USERNAME").unwrap_or_default();
+        if user.is_empty() {
+            bail!("USERNAME non disponibile per proteggere {}", path.display());
+        }
+        let user_grant = if directory {
+            format!("{user}:(OI)(CI)F")
+        } else {
+            format!("{user}:F")
+        };
+        let system_grant = if directory {
+            "SYSTEM:(OI)(CI)F"
+        } else {
+            "SYSTEM:F"
+        };
+        let status = std::process::Command::new("icacls")
+            .arg(path)
+            .args(["/inheritance:r", "/grant:r", &user_grant, "/grant:r", system_grant])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .with_context(|| format!("icacls {}", path.display()))?;
+        if !status.success() {
+            bail!("icacls non ha protetto {}", path.display());
+        }
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (path, directory);
     }
     Ok(())
 }
@@ -47,15 +85,12 @@ pub fn write_private_file(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = path.with_extension("tmp");
     {
         let mut file = fs::File::create(&tmp)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            file.set_permissions(fs::Permissions::from_mode(0o600))?;
-        }
         file.write_all(bytes)?;
         file.sync_all()?;
     }
+    restrict_private_path(&tmp, false)?;
     fs::rename(&tmp, path)?;
+    restrict_private_path(path, false)?;
     Ok(())
 }
 
@@ -64,6 +99,7 @@ impl Identity {
         ensure_private_dir(dir)?;
         let path = dir.join("identity.json");
         if path.exists() {
+            restrict_private_path(&path, false)?;
             let bytes = fs::read(&path).with_context(|| format!("leggo {}", path.display()))?;
             let stored: StoredIdentity = serde_json::from_slice(&bytes)
                 .context("identità locale corrotta: non genero una nuova identità automaticamente")?;

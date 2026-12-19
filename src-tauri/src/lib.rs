@@ -223,6 +223,14 @@ async fn glide_forget_device(
 }
 
 #[tauri::command]
+async fn glide_allow_control(
+    state: State<'_, AppState>,
+    device_id: String,
+) -> Result<Snapshot, String> {
+    dispatch(&state, Command::AllowControl { device_id }).await
+}
+
+#[tauri::command]
 async fn glide_dismiss_notice(state: State<'_, AppState>, id: String) -> Result<Snapshot, String> {
     dispatch(&state, Command::DismissNotice { id }).await
 }
@@ -451,6 +459,7 @@ pub fn run() {
             glide_update_download,
             glide_update_restart,
             glide_forget_device,
+            glide_allow_control,
             glide_dismiss_notice,
             glide_dismiss_error,
             glide_quit,

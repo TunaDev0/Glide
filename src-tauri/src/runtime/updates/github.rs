@@ -1,11 +1,19 @@
 //! Public release discovery. Only the update worker writes the shared cache.
 use super::*;
 use std::io::Read;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 const RELEASES: &str = "https://github.com/TunaDev0/Glide/releases";
 
 fn download(url: &str, limit: usize) -> Result<Vec<u8>> {
+    ensure!(url.starts_with("https://github.com/"), "unexpected update url");
+    let output = std::env::temp_dir().join(format!(
+        "glide-update-{}-{}.part",
+        std::process::id(),
+        rand::random::<u64>()
+    ));
+    let output_arg = output.to_string_lossy().into_owned();
     #[cfg(target_os = "macos")]
     let mut command = Command::new("/usr/bin/curl");
     #[cfg(windows)]
@@ -36,25 +44,43 @@ fn download(url: &str, limit: usize) -> Result<Vec<u8>> {
             "10",
             "--max-time",
             "180",
+            "--write-out",
+            "%{url_effective}",
+            "--output",
+            &output_arg,
+            "--",
             url,
         ])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
-    let mut data = Vec::new();
-    let result = child
-        .stdout
-        .take()
-        .unwrap()
-        .take(limit as u64 + 1)
-        .read_to_end(&mut data);
-    if result.is_err() || data.len() > limit {
-        let _ = child.kill();
-    }
+    let mut effective = Vec::new();
+    let result = child.stdout.take().unwrap().take(2048).read_to_end(&mut effective);
     let status = child.wait()?;
-    result?;
-    ensure!(status.success() && data.len() <= limit, "download failed");
+    let cleanup = || {
+        let _ = std::fs::remove_file(&output);
+    };
+    if result.is_err() || !status.success() {
+        cleanup();
+        anyhow::bail!("download failed");
+    }
+    let effective = String::from_utf8_lossy(&effective);
+    let host = effective
+        .trim()
+        .strip_prefix("https://")
+        .and_then(|rest| rest.split('/').next())
+        .unwrap_or("");
+    if !crate::runtime::guard::download_host_allowed(host) {
+        cleanup();
+        anyhow::bail!("update redirect left GitHub");
+    }
+    let mut data = Vec::new();
+    let read = std::fs::File::open(&output)
+        .and_then(|file| file.take(limit as u64 + 1).read_to_end(&mut data));
+    cleanup();
+    read?;
+    ensure!(data.len() <= limit, "download failed");
     Ok(data)
 }
 

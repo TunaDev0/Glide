@@ -44,7 +44,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             device_name: crate::snapshot::default_device_name(),
-            clipboard_sync: true,
+            clipboard_sync: false,
             launch_at_login: false,
             gestures_enabled: true,
             language: default_language(),
@@ -79,12 +79,21 @@ pub struct StoredPeer {
     /// Last known displays; empty until a 1.2+ peer reports them.
     #[serde(default)]
     pub monitors: Vec<glide_core::Monitor>,
+    /// Existing pairings stay allowed. New pairings start denied until the
+    /// local user accepts remote control from that computer.
+    #[serde(default = "default_allow_control")]
+    pub allow_control: bool,
+}
+
+fn default_allow_control() -> bool {
+    true
 }
 
 impl StoredPeer {
     pub fn valid(&self) -> bool {
         glide_core::is_device_id(&self.device_id)
             && !self.cert_der.is_empty()
+            && glide_core::sha256_hex(&self.cert_der) == self.device_id
             && !self.name.is_empty()
             && self.name.len() <= 64
     }
@@ -194,9 +203,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("glide-many-{}", rand::random::<u64>()));
         let mut store = Store::default();
         for index in 1..=24 {
-            let id = format!("{index:064x}");
+            let cert = vec![index as u8, 2, 3];
+            let id = glide_core::sha256_hex(&cert);
             store.peers.push(serde_json::from_value(serde_json::json!({
-                "device_id": id, "name": format!("PC {index}"), "cert_der": [1,2], "paired_at": 1
+                "device_id": id, "name": format!("PC {index}"), "cert_der": cert, "paired_at": 1
             })).unwrap());
             store.layout.insert(id, LayoutEntry::from_position(index as f64, 0.375, 4));
         }
@@ -204,6 +214,22 @@ mod tests {
         let reloaded = Store::load(&dir);
         assert_eq!(reloaded.peers.len(), 24);
         assert_eq!(reloaded.layout, store.layout);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn drops_peers_whose_id_does_not_match_the_certificate() {
+        let dir = std::env::temp_dir().join(format!("glide-pin-{}", rand::random::<u64>()));
+        let mut store = Store::default();
+        store.peers.push(serde_json::from_value(serde_json::json!({
+            "device_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "name": "Studio",
+            "cert_der": [1, 2, 3],
+            "paired_at": 1
+        })).unwrap());
+        store.save(&dir).unwrap();
+        let reloaded = Store::load(&dir);
+        assert!(reloaded.peers.is_empty());
         std::fs::remove_dir_all(dir).unwrap();
     }
 
