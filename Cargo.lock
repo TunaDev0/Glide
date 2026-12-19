@@ -1455,7 +1455,7 @@ dependencies = [
 
 [[package]]
 name = "glide"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -1482,7 +1482,7 @@ dependencies = [
 
 [[package]]
 name = "glide-core"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "hex",
  "serde",
@@ -1492,7 +1492,7 @@ dependencies = [
 
 [[package]]
 name = "glide-mac"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "cc",
  "glide-core",
@@ -1501,7 +1501,7 @@ dependencies = [
 
 [[package]]
 name = "glide-net"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "anyhow",
  "directories",
@@ -1521,7 +1521,7 @@ dependencies = [
 
 [[package]]
 name = "glide-win"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "cc",
  "glide-core",
