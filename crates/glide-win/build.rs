@@ -12,5 +12,6 @@ fn main() {
         println!("cargo:rustc-link-lib=gdi32");
         println!("cargo:rustc-link-lib=shell32");
         println!("cargo:rerun-if-changed=native/native.cpp");
+        println!("cargo:rerun-if-changed=native/keymap.h");
     }
 }
