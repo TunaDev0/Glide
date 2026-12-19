@@ -95,6 +95,32 @@ int main() {
         ++g_failures;
     }
 
+    // Same physical layout on both platforms: Command is the Windows key,
+    // Control is Ctrl, Option is Alt. Do not translate Command into Ctrl.
+    const struct {
+        uint16_t code;
+        uint32_t vk;
+        const char* name;
+    } modifiers[] = {
+        {55, VK_LWIN, "left Command / Windows"},
+        {54, VK_RWIN, "right Command / Windows"},
+        {59, VK_LCONTROL, "left Control"},
+        {62, VK_RCONTROL, "right Control"},
+        {56, VK_LSHIFT, "left Shift"},
+        {60, VK_RSHIFT, "right Shift"},
+        {58, VK_LMENU, "left Option / Alt"},
+        {61, VK_RMENU, "right Option / Alt"},
+        {57, VK_CAPITAL, "Caps Lock"},
+    };
+    for (const auto& modifier : modifiers) {
+        expect_vk(modifier.code, modifier.vk, modifier.name);
+        expect_mac(modifier.vk, modifier.code, modifier.name);
+        if (!mac_from_vk(modifier.vk).is_modifier) {
+            std::printf("FAIL %s: modifier flag lost\n", modifier.name);
+            ++g_failures;
+        }
+    }
+
     // Modifiers must release when their flag clears. This is the exact symptom
     // that used to leave Command/Option/Shift held on the Windows peer.
     expect_down(55, 0, MAC_FLAG_COMMAND, true, false, true, "left Command down");

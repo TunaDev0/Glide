@@ -67,8 +67,9 @@ subito anche il secondo monitor del PC. Il puntatore attraversa tutti i monitor 
 
 ## 7. Note sul funzionamento Mac ↔ Windows
 
-- **Tasti**: `Ctrl` e il tasto `Win` su Windows equivalgono a `Cmd` su Mac; `Alt` equivale a `Opzione`.
-  Quindi `Cmd+C` sul Mac diventa `Ctrl+C` su Windows e viceversa.
+- **Tasti**: il layout fisico resta invariato: `Cmd` su Mac equivale al tasto `Win` su Windows
+  (quindi apre il menu Start), `Control` equivale a `Ctrl`, `Alt` equivale a `Opzione` e `Shift` a `Shift`.
+  Quindi per Copia/Incolla su Windows usa `Ctrl+C` / `Ctrl+V`; su Mac continui a usare `Cmd+C` / `Cmd+V`.
 - **Gesture**: su Windows le gesture di sistema arrivano come scorciatoie equivalenti:
   desktop virtuali con `Win+Ctrl+Freccia`, visualizzazione attività con `Win+Tab`, desktop con `Win+D`,
   indietro/avanti con `Alt+Freccia`, zoom con `Ctrl +` / `Ctrl -`.

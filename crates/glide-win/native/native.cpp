@@ -338,8 +338,8 @@ static bool set_self_cursor(double x, double y) {
 
 static uint64_t current_mac_flags() {
     uint64_t flags = 0;
-    // Ctrl and the Windows key both act as the Mac's Command modifier.
-    if (GetAsyncKeyState(VK_CONTROL) & 0x8000) flags |= MAC_FLAG_COMMAND;
+    // Preserve the physical keyboard layout: Ctrl is Control, Win is Command.
+    if (GetAsyncKeyState(VK_CONTROL) & 0x8000) flags |= MAC_FLAG_CONTROL;
     if ((GetAsyncKeyState(VK_LWIN) & 0x8000) || (GetAsyncKeyState(VK_RWIN) & 0x8000)) flags |= MAC_FLAG_COMMAND;
     if (GetAsyncKeyState(VK_SHIFT) & 0x8000) flags |= MAC_FLAG_SHIFT;
     if (GetAsyncKeyState(VK_MENU) & 0x8000) flags |= MAC_FLAG_ALT;

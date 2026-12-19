@@ -86,9 +86,9 @@ static MacKey mac_from_vk(uint32_t vk) {
         case VK_F7: return {98, false}; case VK_F8: return {100, false};
         case VK_F9: return {101, false}; case VK_F10: return {109, false};
         case VK_F11: return {103, false}; case VK_F12: return {111, false};
-        case VK_LCONTROL:
+        case VK_LCONTROL: return {59, true};
         case VK_LWIN: return {55, true};
-        case VK_RCONTROL:
+        case VK_RCONTROL: return {62, true};
         case VK_RWIN: return {54, true};
         case VK_CONTROL: return {55, true};
         case VK_LSHIFT: return {56, true};
@@ -130,7 +130,7 @@ static uint32_t vk_from_mac(uint16_t code) {
         case 45: return 'N'; case 46: return 'M'; case 47: return VK_OEM_PERIOD;
         case 48: return VK_TAB; case 49: return VK_SPACE; case 50: return VK_OEM_3;
         case 51: return VK_BACK; case 53: return VK_ESCAPE;
-        case 55: return VK_LCONTROL; case 54: return VK_RCONTROL;
+        case 55: return VK_LWIN; case 54: return VK_RWIN;
         case 56: return VK_LSHIFT; case 60: return VK_RSHIFT;
         case 58: return VK_LMENU; case 61: return VK_RMENU;
         case 59: return VK_LCONTROL; case 62: return VK_RCONTROL;
