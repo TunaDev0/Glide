@@ -2,6 +2,10 @@
 # Run from the workspace root after npm install and rustup target add for both architectures.
 set -euo pipefail
 identity="${GLIDE_MAC_SIGN_IDENTITY:--}"
+if [[ -n "${GLIDE_NOTARY_PROFILE:-}" && "$identity" == "-" ]]; then
+  echo "Notarization requires GLIDE_MAC_SIGN_IDENTITY." >&2
+  exit 1
+fi
 if [[ "$identity" == "-" ]]; then
   echo "WARNING: ad hoc test build. macOS may require new privacy grants." >&2
 fi
@@ -41,16 +45,23 @@ archs=$(lipo -archs "$app/Contents/MacOS/glide")
 [[ "$archs" == *arm64* && "$archs" == *x86_64* ]]
 sign_bundle "$app"
 codesign --verify --deep --strict "$app"
+if [[ -n "${GLIDE_NOTARY_PROFILE:-}" ]]; then
+  scripts/notarize.sh "$app"
+fi
 ditto -c -k --keepParent "$app" "$root/Glide-update.zip"
 unzip -tq "$root/Glide-update.zip"
 node scripts/release.mjs macos "$root/Glide-update.zip"
 cp releases/macos.glide releases/macos.manifest "$root/"
 cp "$root/macos.glide" "$app/Contents/Resources/"
-if [[ -f releases/windows.glide ]]; then
-  cp releases/windows.glide "$app/Contents/Resources/"
+if [[ "${GLIDE_INCLUDE_WINDOWS:-0}" == 1 ]]; then
+  cp "$root/windows.glide" "$app/Contents/Resources/"
 fi
 # The copy installed by hand can immediately distribute the signed payload.
 sign_bundle "$app"
 codesign --verify --deep --strict "$app"
+if [[ -n "${GLIDE_NOTARY_PROFILE:-}" ]]; then
+  scripts/notarize.sh "$app"
+fi
 ditto -c -k --keepParent "$app" "$root/Glide.zip"
 unzip -tq "$root/Glide.zip"
+git rev-parse HEAD > "$root/source-commit"

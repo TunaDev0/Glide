@@ -110,6 +110,8 @@ The last command starts Vite and opens the native desktop app. To work on the in
 | Run Rust workspace tests | `cargo test --workspace` |
 | Build the macOS app and disk image | `npm run tauri -- build` |
 
+**Building Windows from a Mac?** Run `scripts/desktop-release.sh --test` from the latest main checkout with GitHub CLI authenticated. GitHub Actions builds on native Windows and macOS runners. [Get the installers and review the release checklist](docs/RELEASE.md).
+
 **Windows 10/11 x64** requires WebView2, MSVC and the Windows SDK. On Windows, run [Build-Windows.cmd](Build-Windows.cmd) or follow the [Windows build guide](docs/BUILD-WINDOWS.md) (Italian). Compile and test native Windows changes on Windows.
 
 <details>

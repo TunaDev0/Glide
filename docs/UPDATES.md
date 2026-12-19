@@ -6,14 +6,7 @@ Le build release controllano `https://github.com/TunaDev0/Glide/releases/latest/
 
 La release deve essere **latest**: non usare il flag GitHub “pre-release”, perché gli URL `/releases/latest/download` non la includono. La parola “beta” va nel titolo e nelle note, non nel flag. Il controllo Internet serve solo agli aggiornamenti: mouse, tastiera, appunti e associazioni continuano a funzionare sulla rete locale senza Internet.
 
-Per pubblicare dal Mac di sviluppo:
-
-```sh
-scripts/package-mac.sh
-scripts/publish-github.sh
-```
-
-Lo script verifica ZIP, app, manifest e payload, crea `Glide.dmg` e `SHA256SUMS.txt`, quindi crea o aggiorna la release `v<versione>` su `TunaDev0/Glide`. Prima committa la versione nei sorgenti: lo script pubblica il tag dalla revisione `HEAD`, così anche “Source code” contiene l’app completa. Per un’altra organizzazione imposta `GLIDE_GITHUB_REPO`. Quando esiste un installer Windows verificato, firma prima `node scripts/release.mjs windows /percorso/Glide_<versione>_x64-setup.exe`; i file `windows.glide` e `windows.manifest` vengono inclusi automaticamente.
+Per creare gli installer dal Mac e pubblicare una nuova versione segui la [guida alle release](RELEASE.md). Le build di prova di GitHub Actions rimangono separate dalle release pubbliche.
 
 ## Distribuzione senza Internet
 
@@ -21,7 +14,7 @@ Il canale peer-to-peer resta attivo. Un computer che ha già scaricato e verific
 
 ## Prima installazione
 
-Una sola volta, installa Glide 1.3.0 su ogni computer. Su Mac estrai Glide.zip, esci da Glide dal menu dell’app e sostituisci Glide.app in Applicazioni. Su Windows estrai lo ZIP dei sorgenti e avvia Build-Windows.cmd con i [prerequisiti Windows](BUILD-WINDOWS.md). Esegui il setup nella cartella che si apre. Conserva la cartella dati con le associazioni esistenti.
+Installa la versione più recente di Glide su ogni computer. Su Mac estrai Glide.zip, esci da Glide dal menu dell’app e sostituisci Glide.app in Applicazioni. Su Windows estrai lo ZIP dei sorgenti e avvia Build-Windows.cmd con i [prerequisiti Windows](BUILD-WINDOWS.md). Esegui il setup nella cartella che si apre. Conserva la cartella dati con le associazioni esistenti.
 
 ## Distribuzione
 
@@ -31,14 +24,7 @@ Termina le sessioni di controllo e gli abbinamenti. Dopo cinque secondi di inatt
 
 ## Pubblicare una versione dal Mac di sviluppo
 
-Incrementa la stessa versione in Cargo.toml, package.json, src-tauri/tauri.conf.json e aggiorna Cargo.lock. Esegui i test e compila con scripts/package-mac.sh. Per Windows compila sulla macchina Windows e riporta il setup x64 di questa versione sul Mac. Firma esclusivamente artefatti verificati della versione indicata in package.json. Il comando usa quella versione come etichetta.
-
-```sh
-node scripts/release.mjs windows "/percorso/Glide_1.3.0_x64-setup.exe"
-scripts/package-mac.sh
-```
-
-Per una release solo Mac esegui il secondo comando. Lo script include anche releases/windows.glide se presente. Distribuisci Glide.zip. Usa lo stesso firmatario per tutte le versioni. Conserva una copia protetta di .glide-signing/release.pem. Non inviare questa chiave o la cartella di lavoro completa. La chiave pubblica src-tauri/src/release.pub deve restare nei sorgenti. La firma di distribuzione Glide è distinta dalla firma di sistema Apple o Microsoft.
+Usa `scripts/desktop-release.sh --test` per ottenere gli artefatti di prova, `--prepare` per preparare i pacchetti firmati e autenticati sul Mac, oppure `--publish` per creare anche la release pubblica. Prima di pubblicare, incrementa la versione e verifica entrambi gli installer. La procedura completa è in [RELEASE.md](RELEASE.md).
 
 ## Log
 
