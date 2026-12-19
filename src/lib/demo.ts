@@ -119,7 +119,7 @@ function baseSnapshot(): Snapshot {
     ],
     pending: [],
     notice: null,
-    version: "1.5.2",
+    version: "1.5.3",
     updatedAt: Date.now(),
   };
 }
