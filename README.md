@@ -6,7 +6,7 @@
   Share copied text over your local network, even when the internet is down.</p>
   <p>
     <a href="https://github.com/TunaDev0/Glide/releases/latest/download/Glide.dmg"><strong>Download for macOS ↓</strong></a>
-    &nbsp; · &nbsp; <a href="https://github.com/TunaDev0/Glide/releases/download/v1.5.0/Glide-Setup.exe"><strong>Download for Windows ↓</strong></a>
+    &nbsp; · &nbsp; <a href="https://github.com/TunaDev0/Glide/releases/latest/download/Glide-Setup.exe"><strong>Download for Windows ↓</strong></a>
     &nbsp; · &nbsp; <a href="https://tunadev0.github.io/glide-site/">Try the interactive demo</a>
     &nbsp; · &nbsp; <a href="https://github.com/TunaDev0/Glide/releases/latest">Release notes</a>
   </p>
@@ -25,7 +25,7 @@ Glide is an open-source software KVM for computers you can see from your desk. E
 
 ### 1. Install on each computer
 
-**Windows 10/11 x64** · [Download Glide-Setup.exe](https://github.com/TunaDev0/Glide/releases/download/v1.5.0/Glide-Setup.exe) and compare its SHA-256 hash with the [Windows checksum](https://github.com/TunaDev0/Glide/releases/download/v1.5.0/Glide-Setup.exe.sha256). Run the setup, open Glide and name your PC. This beta is a manual install. [CI tested installation](https://github.com/TunaDev0/Glide/actions/runs/50509655979) and checked the installed x64 binary. Physical Mac-to-PC control still needs testing.
+**Windows 10/11 x64** · [Download Glide-Setup.exe](https://github.com/TunaDev0/Glide/releases/latest/download/Glide-Setup.exe) and compare its SHA-256 hash with the [Windows checksum](https://github.com/TunaDev0/Glide/releases/latest/download/Glide-Setup.exe.sha256). Run the setup, open Glide and name your PC. This beta is a manual install. [CI tested installation](https://github.com/TunaDev0/Glide/actions/runs/50509655979) and checked the installed x64 binary. Physical Mac-to-PC control still needs testing.
 
 **macOS 12+** · Apple Silicon and Intel
 
