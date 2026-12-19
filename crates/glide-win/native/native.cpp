@@ -931,12 +931,15 @@ extern "C" uint16_t* glide_clipboard_read_utf8(void) {
         CloseClipboard();
         return nullptr;
     }
-    size_t len = wcslen(data);
-    if (len > 256 * 1024) {
+    const size_t capacity = GlobalSize(handle) / sizeof(wchar_t);
+    const size_t limit = capacity < 256 * 1024 + 1 ? capacity : 256 * 1024 + 1;
+    const wchar_t* end = std::wmemchr(data, L'\0', limit);
+    if (!end) {
         GlobalUnlock(handle);
         CloseClipboard();
         return nullptr;
     }
+    const size_t len = end - data;
     uint16_t* out = (uint16_t*)std::malloc((len + 1) * sizeof(uint16_t));
     if (out) std::memcpy(out, data, (len + 1) * sizeof(wchar_t));
     GlobalUnlock(handle);

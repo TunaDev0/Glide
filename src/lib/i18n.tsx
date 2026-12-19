@@ -125,7 +125,7 @@ const it = {
   "ready.reset": "Ripristina",
   "ready.resetTitle": "Ripristina la disposizione predefinita",
   "ready.add": "Aggiungi computer",
-  "ready.controlTitle": "{0} chiede di controllare questo computer",
+  "ready.controlTitle": "Consenti a {0} di controllare questo computer",
   "ready.controlBody": "Consenti il controllo solo se riconosci questo computer.",
   "ready.controlAllow": "Consenti controllo",
   "ready.emergencyBefore": "Per interrompere il controllo in qualsiasi momento:",
@@ -290,6 +290,7 @@ const it = {
   "notice.controlledByOther":
     "Questo computer è controllato dall'altro: muovi il mouse per riprendere il controllo.",
   "notice.controlReturned": "Controllo restituito a questo computer.",
+  "notice.forgetSaveFailed": "Impossibile rimuovere il dispositivo.",
   "notice.deviceForgotten": "Dispositivo dimenticato.",
   "notice.deviceGone": "Il dispositivo non è più nelle vicinanze.",
   "notice.deviceUnreachable": "Il dispositivo non è raggiungibile in questo momento.",
@@ -308,6 +309,7 @@ const it = {
   "notice.pairingFailed":
     "Impossibile raggiungere il dispositivo. Verifica che Glide sia aperto sull'altro computer.",
   "notice.pairingInProgress": "Completa prima l'associazione in corso.",
+  "notice.pairingSaveFailed": "Impossibile salvare l’associazione.",
   "notice.pairingInterrupted": "Connessione interrotta durante l'associazione.",
   "notice.pairingRejectedByPeer": "L'altro computer ha rifiutato l'associazione.",
   "notice.pairingRejectedByYou": "Hai rifiutato l'associazione.",
@@ -324,6 +326,7 @@ const it = {
   "notice.sessionDenied.controlNotAllowed":
     "{0}: Il controllo remoto non è ancora consentito su quel computer.",
   "notice.controlRequest": "{0} chiede di controllare questo computer.",
+  "notice.controlSaveFailed": "Impossibile salvare il permesso di controllo.",
   "notice.controlAllowed": "Controllo consentito da {0}.",
   "notice.pairingIdentityMismatch": "Il computer raggiunto non è quello selezionato.",
   "notice.unpairedAttempt": "Tentativo di connessione da {0} non associato.",
@@ -443,7 +446,7 @@ const en: Record<TranslationKey, string> = {
   "ready.reset": "Reset layout",
   "ready.resetTitle": "Restore the default layout",
   "ready.add": "Add computer",
-  "ready.controlTitle": "{0} is asking to control this computer",
+  "ready.controlTitle": "Allow {0} to control this computer",
   "ready.controlBody": "Allow control only if you recognize this computer.",
   "ready.controlAllow": "Allow control",
   "ready.emergencyBefore": "To stop control at any time:",
@@ -596,6 +599,7 @@ const en: Record<TranslationKey, string> = {
   "notice.controlledByOther":
     "This computer is being controlled by the other one: move the mouse to take back control.",
   "notice.controlReturned": "Control returned to this computer.",
+  "notice.forgetSaveFailed": "Could not forget the device.",
   "notice.deviceForgotten": "Device forgotten.",
   "notice.deviceGone": "The device is no longer nearby.",
   "notice.deviceUnreachable": "The device can't be reached right now.",
@@ -614,6 +618,7 @@ const en: Record<TranslationKey, string> = {
   "notice.pairingFailed":
     "Couldn't reach the device. Check that Glide is open on the other computer.",
   "notice.pairingInProgress": "Finish the current pairing first.",
+  "notice.pairingSaveFailed": "Could not save the pairing.",
   "notice.pairingInterrupted": "Connection interrupted during pairing.",
   "notice.pairingRejectedByPeer": "The other computer declined pairing.",
   "notice.pairingRejectedByYou": "You declined pairing.",
@@ -630,6 +635,7 @@ const en: Record<TranslationKey, string> = {
   "notice.sessionDenied.controlNotAllowed":
     "{0}: Remote control is not allowed on that computer yet.",
   "notice.controlRequest": "{0} is asking to control this computer.",
+  "notice.controlSaveFailed": "Could not save control permission.",
   "notice.controlAllowed": "Control allowed from {0}.",
   "notice.pairingIdentityMismatch": "The computer that answered is not the one you selected.",
   "notice.unpairedAttempt": "Connection attempt from unpaired {0}.",

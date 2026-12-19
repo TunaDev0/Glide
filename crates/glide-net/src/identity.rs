@@ -82,16 +82,27 @@ fn restrict_private_path(path: &Path, directory: bool) -> Result<()> {
 pub fn write_private_file(path: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path.parent().ok_or_else(|| anyhow!("percorso senza cartella"))?;
     ensure_private_dir(parent)?;
-    let tmp = path.with_extension("tmp");
+    let tmp = parent.join(format!(".glide-{:016x}.tmp", rand::random::<u64>()));
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
     {
-        let mut file = fs::File::create(&tmp)?;
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&tmp)?;
+    let result = (|| {
+        restrict_private_path(&tmp, false)?;
         file.write_all(bytes)?;
         file.sync_all()?;
+        drop(file);
+        fs::rename(&tmp, path)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
     }
-    restrict_private_path(&tmp, false)?;
-    fs::rename(&tmp, path)?;
-    restrict_private_path(path, false)?;
-    Ok(())
+    result
 }
 
 impl Identity {

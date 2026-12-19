@@ -12,6 +12,7 @@ tokio.workspace = true
 tokio-rustls.workspace = true
 rustls.workspace = true
 rcgen.workspace = true
+rand.workspace = true
 sha2.workspace = true
 hex.workspace = true
 directories.workspace = true

@@ -113,7 +113,7 @@ impl Runtime {
         self.peer_permissions.remove(&peer_id);
         self.peer_screens.remove(&peer_id);
         self.peer_monitors.remove(&peer_id);
-        self.peer_clipboard_enabled.insert(peer_id.clone(), true);
+        self.peer_clipboard_enabled.remove(&peer_id);
         self.reconnects.remove(&peer_id);
 
         if let Some(stored) = self.store.peer_mut(&peer_id) {
@@ -283,7 +283,19 @@ impl Runtime {
                 monitors: self.peer_monitor_list(&peer_id),
                 allow_control: false,
             });
-            let _ = self.store.save(&self.dir);
+            if let Err(error) = self.store.save(&self.dir) {
+                self.store.peers.pop();
+                self.close_pairing_connection();
+                self.sync_stage();
+                record(format!("could not save pairing: {error:#}"));
+                self.set_notice_key(
+                    "warning",
+                    "notice.pairingSaveFailed",
+                    Vec::new(),
+                    "Impossibile salvare l’associazione.",
+                );
+                return;
+            }
         }
         self.auto_connect = true;
         if let Some(conn) = self.conns.get_mut(&peer_id) {
@@ -422,6 +434,15 @@ impl Runtime {
                     | WireMessage::Ping { .. }
                     | WireMessage::Pong { .. }
             )
+        {
+            return false;
+        }
+        if matches!(
+            &message,
+            WireMessage::EnterGrant | WireMessage::EnterDeny { .. }
+                | WireMessage::Leave { .. } | WireMessage::Abort
+        ) && self.control.as_ref().and_then(|control| control.target.as_deref())
+            != Some(peer_id.as_str())
         {
             return false;
         }
@@ -821,7 +842,7 @@ impl Runtime {
                 }
                 true
             }
-            WireMessage::Clipboard { text } => self.handle_clipboard_remote(text),
+            WireMessage::Clipboard { text } => self.handle_clipboard_remote(&peer_id, text),
             WireMessage::Ping { nonce } => {
                 self.send_to(&peer_id, WireMessage::Pong { nonce });
                 false
@@ -982,8 +1003,10 @@ impl Runtime {
         }
     }
 
-    fn handle_clipboard_remote(&mut self, text: String) -> bool {
-        if !self.store.settings.clipboard_sync {
+    fn handle_clipboard_remote(&mut self, peer_id: &str, text: String) -> bool {
+        if !self.store.settings.clipboard_sync
+            || self.peer_clipboard_enabled.get(peer_id) != Some(&true)
+        {
             return false;
         }
         if !matches!(self.stage, Stage::Remote | Stage::Ready) {
