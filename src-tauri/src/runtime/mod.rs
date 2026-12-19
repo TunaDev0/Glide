@@ -58,6 +58,8 @@ pub enum Command {
     ForgetDevice { device_id: String },
     DismissNotice { id: String },
     DismissError,
+    DownloadUpdate(String),
+    InstallUpdate(String),
     Shutdown,
 }
 
@@ -278,6 +280,7 @@ pub struct ReconnectState {
 
 pub struct Runtime {
     updates: updates::Worker,
+    installer: updates::AutoInstaller,
     pub app: AppHandle,
     pub dir: PathBuf,
     pub identity: Identity,
@@ -352,6 +355,7 @@ impl Runtime {
             dir,
             identity,
             updates: updates::Worker::start(),
+            installer: updates::AutoInstaller::default(),
             store,
             model,
             shared_name,
@@ -412,7 +416,6 @@ impl Runtime {
         let mut guard_job: Option<JoinHandle<i32>> = None;
         let mut queued = None;
         let mut motion = MotionStats::default();
-        let mut installer = updates::AutoInstaller::default();
         loop {
             let changed = tokio::select! {
                 maybe = next_event(&mut rx, &mut queued) => match maybe {
@@ -433,7 +436,7 @@ impl Runtime {
                         else if !self.pending.is_empty() { Some("pending command") }
                         else if !matches!(self.stage, Stage::Ready | Stage::Paused | Stage::Searching | Stage::Reconnecting) { Some("setup") }
                         else { None };
-                    if installer.tick(blocked).await {
+                    if self.installer.tick(blocked).await {
                         self.shutdown_cleanup();
                         #[cfg(target_os = "macos")]
                         self.app.request_restart();
@@ -1381,6 +1384,8 @@ impl Runtime {
                     self.go_ready();
                 }
             }
+            Command::DownloadUpdate(version) => self.updates.download(version),
+            Command::InstallUpdate(version) => self.installer.request(version),
             Command::Shutdown => {
                 self.shutdown = true;
             }

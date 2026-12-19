@@ -197,6 +197,24 @@ async fn glide_update_settings(
 }
 
 #[tauri::command]
+async fn glide_update_download(state: State<'_, AppState>, version: String) -> Result<Snapshot, String> {
+    let status = runtime::updates::glide_update_status();
+    if status.available.as_deref() != Some(&version) || status.downloading || status.restarting {
+        return Err("Update status changed".into());
+    }
+    dispatch(&state, Command::DownloadUpdate(version)).await
+}
+
+#[tauri::command]
+async fn glide_update_restart(state: State<'_, AppState>, version: String) -> Result<Snapshot, String> {
+    let status = runtime::updates::glide_update_status();
+    if cfg!(debug_assertions) || status.ready.as_deref() != Some(&version) || status.downloading || status.restarting {
+        return Err("Update status changed".into());
+    }
+    dispatch(&state, Command::InstallUpdate(version)).await
+}
+
+#[tauri::command]
 async fn glide_forget_device(
     state: State<'_, AppState>,
     device_id: String,
@@ -430,6 +448,8 @@ pub fn run() {
             glide_end_session,
             glide_retry_now,
             glide_update_settings,
+            glide_update_download,
+            glide_update_restart,
             glide_forget_device,
             glide_dismiss_notice,
             glide_dismiss_error,

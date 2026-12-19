@@ -25,7 +25,7 @@ Glide is an open-source software KVM for computers you can see from your desk. E
 
 ### 1. Install on each computer
 
-**Windows 10/11 x64** · [Download Glide-Setup.exe](https://github.com/TunaDev0/Glide/releases/latest/download/Glide-Setup.exe) and compare its SHA-256 hash with the [Windows checksum](https://github.com/TunaDev0/Glide/releases/latest/download/Glide-Setup.exe.sha256). Run the setup, open Glide and name your PC. This beta is a manual install. [CI tested installation](https://github.com/TunaDev0/Glide/actions/runs/50509655979) and checked the installed x64 binary. Physical Mac-to-PC control still needs testing.
+**Windows 10/11 x64** · [Download Glide-Setup.exe](https://github.com/TunaDev0/Glide/releases/latest/download/Glide-Setup.exe) and compare its SHA-256 hash with the [Windows checksum](https://github.com/TunaDev0/Glide/releases/latest/download/Glide-Setup.exe.sha256). Run the setup, open Glide and name your PC. The [desktop workflow](https://github.com/TunaDev0/Glide/actions/workflows/desktop.yml) tests installation and checks the installed x64 binary. Physical Mac-to-PC control still needs testing.
 
 **macOS 12+** · Apple Silicon and Intel
 
@@ -91,7 +91,7 @@ Still stuck? [Open an issue](https://github.com/TunaDev0/Glide/issues/new) with 
 
 - **Discovery and pairing.** Glide discovers peers using UDP broadcast on the LAN. Confirming the code pairs their identities. Subsequent sessions use mutually authenticated TLS.
 - **Input and clipboard.** Paired computers communicate directly. Pair only devices you trust. Mouse, keyboard and text sharing keep working without internet access.
-- **Updates.** A release build can download an update from GitHub over HTTPS or receive it from a paired computer. Both paths verify an Ed25519-signed manifest and the package’s SHA-256 hash before installation. Installation waits until the desk is idle.
+- **Updates.** A release build can download an update from GitHub over HTTPS or receive it from a paired computer. Both paths verify an Ed25519-signed manifest and the package’s SHA-256 hash before installation. Choose **Download update** to start the transfer. After verification, choose **Restart and update** or **Later**. You can resume either step from **Settings → Updates and logs**. Glide waits for the desk to be idle before restarting.
 
 The [update verification key](src-tauri/src/release.pub) is separate from Apple and Microsoft code signing. See the [update protocol](docs/UPDATES.md) (Italian) and [release tooling](scripts/release.mjs).
 

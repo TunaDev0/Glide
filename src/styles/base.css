@@ -693,6 +693,74 @@ kbd {
   font-size: 12px;
 }
 
+/* ---------- Update consent toast ---------- */
+
+.update-prompt {
+  position: fixed;
+  right: 16px;
+  top: 56px;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 14px 40px -16px rgba(0, 0, 0, 0.38);
+  animation: update-prompt-in 0.22s ease-out both;
+}
+
+.update-prompt--inline {
+  position: static;
+  width: 100%;
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+
+.update-prompt strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.update-prompt p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.update-prompt progress {
+  width: 100%;
+  height: 5px;
+  accent-color: var(--accent);
+}
+
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+@keyframes update-prompt-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* ---------- Keyframes ---------- */
 
 @keyframes spin {

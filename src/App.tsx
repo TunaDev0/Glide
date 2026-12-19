@@ -14,6 +14,7 @@ import { ReconnectingView } from "./features/ReconnectingView";
 import { RemoteView } from "./features/RemoteView";
 import { SearchingView } from "./features/SearchingView";
 import { useUpdates } from "./features/Updates";
+import { UpdatePrompt } from "./features/UpdatePrompt";
 import { SettingsView } from "./features/SettingsView";
 import type { ViewProps } from "./features/types";
 import { backendKind } from "./lib/ipc";
@@ -116,9 +117,9 @@ function AppFrame({ snapshot, transportError, actions }: ReturnType<typeof useGl
           {backendKind === "demo" && <span className="demo-chip">{t("app.preview")}</span>}
         </div>
         <div className="titlebar-right">
-          {updates?.available && !editing && !settingsOpen && (
+          {(updates?.ready || updates?.available) && !updates.downloading && !updates.restarting && !editing && !settingsOpen && (
             <button type="button" className="tag tag--ok" onClick={() => openSettings()}>
-              {t("updates.ready", [updates.available])}
+              {updates.ready ? t("updates.readyTitle") : t("updates.ready", [updates.available!])}
             </button>
           )}
           {snapshot && !editing && !settingsOpen && (
@@ -188,6 +189,8 @@ function AppFrame({ snapshot, transportError, actions }: ReturnType<typeof useGl
           )}
         </div>
       </main>
+
+      <UpdatePrompt status={editing || settingsOpen ? null : updates} />
 
       {notice && (
         <Toast

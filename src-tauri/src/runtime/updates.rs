@@ -152,20 +152,30 @@ impl Transfer {
 }
 
 #[derive(serde::Serialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct Status {
     macos: Option<String>,
     windows: Option<String>,
-    available: Option<String>,
+    /// Version advertised by GitHub or a peer, waiting for user approval.
+    pub(crate) available: Option<String>,
+    /// Downloading or transferring the accepted package.
+    pub(crate) downloading: bool,
+    /// Verified package ready for the explicit "restart and update" action.
+    pub(crate) ready: Option<String>,
     progress: Option<usize>,
     invalid: bool,
     failed: bool,
+    download_failed: bool,
+    pub(crate) restarting: bool,
+    waiting: bool,
 }
 static STATUS: Mutex<Option<Status>> = Mutex::new(None);
 #[tauri::command]
 pub fn glide_update_status() -> Status {
     let mut status = STATUS.lock().unwrap().clone().unwrap_or_default();
-    status.failed =
-        status.available.is_some() && *install::FAILED.lock().unwrap() == status.available;
+    status.restarting = install::RESTARTING.load(std::sync::atomic::Ordering::Acquire);
+    status.waiting = install::WAITING.load(std::sync::atomic::Ordering::Acquire);
+    status.failed = status.ready.is_some() && *install::FAILED.lock().unwrap() == status.ready;
     status
 }
 
@@ -204,7 +214,10 @@ fn import_bundled(resources: &Path, dir: &Path) {
 }
 
 enum Event {
+    GitHubOffer(Manifest),
     GitHub(Package),
+    GitHubFailed(String),
+    Download(String),
     Connect(u64, Writer),
     Packet(u64, Msg),
 }
@@ -213,6 +226,7 @@ impl Worker {
     pub fn start() -> Self {
         let (tx, rx) = sync_channel(16);
         github::start(tx.clone());
+        let worker_tx = tx.clone();
         std::thread::spawn(move || {
             let mut hub = Hub::default();
             let dir = root();
@@ -224,6 +238,7 @@ impl Worker {
                 import_bundled(&resources, &dir);
             }
             let mut next = Instant::now();
+
             loop {
                 if Instant::now() >= next {
                     hub.scan(&dir);
@@ -232,24 +247,82 @@ impl Worker {
                 match rx.recv_timeout(next.saturating_duration_since(Instant::now())) {
                     Err(RecvTimeoutError::Disconnected) => break,
                     Err(RecvTimeoutError::Timeout) => continue,
+                    Ok(Event::GitHubOffer(info)) => {
+                        let os = info.os.clone();
+                        let newer = hub
+                            .cache
+                            .get(&os)
+                            .is_none_or(|cached| cached.info.version < info.version);
+                        if newer && info.version > current() {
+                            record(format!("update GitHub available {os} {}", info.version));
+                            hub.github.insert(os, info);
+                        }
+                    }
+                    Ok(Event::Download(version)) => {
+                        let os = glide_core::default_platform();
+                        if hub.downloading || !hub.incoming.is_empty() {
+                            continue;
+                        }
+                        hub.download_failed = false;
+                        if hub
+                            .offer(&os)
+                            .is_none_or(|m| m.version.to_string() != version)
+                        {
+                            record("update offer changed before acceptance");
+                        } else if hub
+                            .offered
+                            .get(&os)
+                            .is_some_and(|(_, m)| m.version.to_string() == version)
+                            && hub.start_offer(&os)
+                        {
+                            record(format!("update accepted from peer {os} {version}"));
+                        } else if let Some(info) = hub
+                            .github
+                            .get(&os)
+                            .filter(|m| m.version.to_string() == version)
+                            .cloned()
+                        {
+                            record(format!("update accepted from GitHub {os} {version}"));
+                            hub.downloading = true;
+                            let sender = worker_tx.clone();
+                            std::thread::spawn(move || {
+                                let event = match github::fetch_now(&info) {
+                                    Ok(pkg) => Event::GitHub(pkg),
+                                    Err(error) => {
+                                        record(format!("update GitHub download failed: {error}"));
+                                        Event::GitHubFailed(os)
+                                    }
+                                };
+                                let _ = sender.send(event);
+                            });
+                        } else {
+                            hub.download_failed = true;
+                        }
+                    }
+                    Ok(Event::GitHubFailed(os)) => {
+                        hub.downloading = false;
+                        hub.download_failed = true;
+                        record(format!(
+                            "update GitHub download failed {os}; retry available"
+                        ));
+                    }
                     Ok(Event::GitHub(pkg)) => {
-                        hub.scan(&dir);
                         let os = &pkg.info.os;
-                        if pkg.info.version > current()
-                            && !hub
-                                .cache
-                                .get(os)
-                                .is_some_and(|p| p.info.version >= pkg.info.version)
+                        if hub
+                            .cache
+                            .get(os)
+                            .is_none_or(|p| p.info.version < pkg.info.version)
                         {
                             if pkg.save(&dir).is_ok() {
                                 record(format!("update GitHub verified {os} {}", pkg.info.version));
-                                hub.incoming.remove(os);
                                 hub.stamps.remove(os);
                                 hub.scan(&dir);
                             } else {
+                                hub.download_failed = true;
                                 record("update GitHub cache write failed");
                             }
                         }
+                        hub.downloading = false;
                     }
                     Ok(Event::Connect(id, writer)) => {
                         hub.advertise(&writer);
@@ -272,6 +345,14 @@ impl Worker {
     pub fn packet(&self, id: u64, msg: Msg) {
         let _ = self.0.try_send(Event::Packet(id, msg));
     }
+    /// Starts the accepted download. No payload is fetched before this call.
+    pub fn download(&self, version: String) {
+        if self.0.try_send(Event::Download(version)).is_err() {
+            if let Some(status) = STATUS.lock().unwrap().as_mut() {
+                status.download_failed = true;
+            }
+        }
+    }
 }
 
 #[derive(Default)]
@@ -279,23 +360,51 @@ struct Hub {
     peers: HashMap<u64, Writer>,
     cache: HashMap<String, Package>,
     incoming: HashMap<String, Transfer>,
+    offered: HashMap<String, (u64, Manifest)>,
+    github: HashMap<String, Manifest>,
+    downloading: bool,
+    download_failed: bool,
     stamps: HashMap<String, (SystemTime, u64)>,
     invalid: bool,
 }
 impl Hub {
-    fn status(&self) {
-        let version = |os: &str| self.cache.get(os).map(|p| p.info.version.to_string());
-        let available = self
+    fn offer(&self, os: &str) -> Option<&Manifest> {
+        let installed = current();
+        let floor = self
             .cache
-            .get(&glide_core::default_platform())
-            .filter(|p| p.info.version > current())
-            .map(|p| p.info.version.to_string());
+            .get(os)
+            .map(|p| &p.info.version)
+            .unwrap_or(&installed)
+            .max(&installed);
+        self.offered
+            .get(os)
+            .map(|(_, m)| m)
+            .into_iter()
+            .chain(self.github.get(os))
+            .filter(|m| &m.version > floor)
+            .max_by(|a, b| a.version.cmp(&b.version))
+    }
+
+    fn status(&self) {
+        let os = glide_core::default_platform();
+        let version = |os: &str| self.cache.get(os).map(|p| p.info.version.to_string());
+        let cached = self.cache.get(&os).map(|p| p.info.version.clone());
+        let ready = cached
+            .as_ref()
+            .filter(|version| **version > current())
+            .map(|version| version.to_string());
+        let available = self.offer(&os).map(|m| m.version.to_string());
         *STATUS.lock().unwrap() = Some(Status {
             macos: version("macos"),
             windows: version("windows"),
             available,
+            downloading: self.downloading || !self.incoming.is_empty(),
+            ready,
             invalid: self.invalid,
             failed: false,
+            download_failed: self.download_failed,
+            restarting: false,
+            waiting: false,
             progress: self
                 .incoming
                 .values()
@@ -312,10 +421,13 @@ impl Hub {
     }
     fn scan(&mut self, dir: &Path) {
         self.peers.retain(|_, w| !w.is_closed());
+        self.offered
+            .retain(|_, (id, _)| self.peers.contains_key(id));
         self.incoming.retain(|_, t| {
             let active =
                 self.peers.contains_key(&t.source) && t.last.elapsed() < Duration::from_secs(15);
             if !active {
+                self.download_failed = true;
                 record(format!(
                     "update interrupted conn={} bytes={}/{}",
                     t.source,
@@ -357,6 +469,42 @@ impl Hub {
         }
         self.status();
     }
+    /// Starts a transfer only after explicit user approval. Offers alone never
+    /// fetch bytes, so a newly discovered release is just a UI notification.
+    fn start_offer(&mut self, os: &str) -> bool {
+        let Some((source, info)) = self.offered.get(os).cloned() else {
+            return false;
+        };
+        if self
+            .cache
+            .get(os)
+            .is_some_and(|cached| cached.info.version >= info.version)
+            || self.incoming.contains_key(os)
+        {
+            return false;
+        }
+        let Some(writer) = self.peers.get(&source).filter(|writer| !writer.is_closed()) else {
+            return false;
+        };
+        record(format!(
+            "update receiving {} {} conn={source}",
+            info.os, info.version
+        ));
+        let mut transfer = Transfer {
+            source,
+            package: Package {
+                info,
+                bytes: Vec::new(),
+            },
+            last: Instant::now(),
+            started: Instant::now(),
+            requested: 0,
+        };
+        transfer.refill(writer);
+        self.incoming.insert(os.to_string(), transfer);
+        true
+    }
+
     fn packet(&mut self, dir: &Path, id: u64, msg: Msg) -> Result<()> {
         let Some(w) = self.peers.get(&id).filter(|w| !w.is_closed()) else {
             return Ok(());
@@ -373,23 +521,14 @@ impl Hub {
                 {
                     return Ok(());
                 }
-                record(format!(
-                    "update receiving {} {} conn={id}",
-                    info.os, info.version
-                ));
-                let os = info.os.clone();
-                let mut t = Transfer {
-                    source: id,
-                    package: Package {
-                        info,
-                        bytes: Vec::new(),
-                    },
-                    last: Instant::now(),
-                    started: Instant::now(),
-                    requested: 0,
-                };
-                t.refill(w);
-                self.incoming.insert(os, t);
+                // A peer's signed offer is only an update notification. The
+                // actual transfer starts in start_offer after user approval.
+                if self.offered.get(&info.os).is_none_or(|(source, old)| {
+                    old.version <= info.version
+                        || self.peers.get(source).is_none_or(|w| w.is_closed())
+                }) {
+                    self.offered.insert(info.os.clone(), (id, info));
+                }
             }
             Msg::UpdatePull { hash, offset } => {
                 if let Some(p) = self.cache.values().find(|p| p.info.hash == hash) {
@@ -426,7 +565,11 @@ impl Hub {
                 {
                     return Ok(());
                 }
-                p.save(dir)?;
+                if let Err(error) = p.save(dir) {
+                    self.download_failed = true;
+                    return Err(error);
+                }
+                self.download_failed = false;
                 record(format!(
                     "update received {os} {} bytes={} transfer_ms={elapsed}",
                     p.info.version,
@@ -465,6 +608,35 @@ pub fn glide_open_logs() -> Result<(), String> {
 mod tests {
     use super::*;
     use tokio::sync::mpsc::unbounded_channel;
+
+    #[test]
+    fn only_a_newer_offer_for_this_platform_is_selectable() {
+        let mut hub = Hub::default();
+        let os = glide_core::default_platform();
+        let mut info = Manifest {
+            header: String::new(),
+            os: os.clone(),
+            version: current(),
+            size: 1,
+            hash: String::new(),
+        };
+        hub.offered.insert(os.clone(), (1, info.clone()));
+        assert!(hub.offer(&os).is_none());
+        info.version.patch += 1;
+        hub.offered.insert(os.clone(), (1, info.clone()));
+        info.version.patch += 1;
+        hub.github.insert(os.clone(), info.clone());
+        assert_eq!(hub.offer(&os).unwrap().version, info.version);
+        assert!(hub.incoming.is_empty());
+        hub.cache.insert(
+            os.clone(),
+            Package {
+                info,
+                bytes: vec![],
+            },
+        );
+        assert!(hub.offer(&os).is_none());
+    }
 
     #[test]
     fn old_permissions_do_not_enable_distribution() {
@@ -541,6 +713,13 @@ mod tests {
         a.scan(&src);
         let wire =
             |msg: Msg| serde_json::from_slice::<Msg>(&serde_json::to_vec(&msg).unwrap()).unwrap();
+        while let Ok(msg) = inbox_b.try_recv() {
+            b.packet(&dir, 1, wire(msg)).unwrap();
+        }
+        // The offer is visible, but no bytes move until the user accepts.
+        assert!(b.incoming.is_empty());
+        assert!(inbox_a.try_recv().is_err());
+        assert!(b.start_offer("macos"));
         for _ in 0..6000 {
             if let Ok(msg) = inbox_b.try_recv() {
                 b.packet(&dir, 1, wire(msg)).unwrap();

@@ -58,11 +58,11 @@ fn download(url: &str, limit: usize) -> Result<Vec<u8>> {
     Ok(data)
 }
 
-fn check(
+fn discover(
     os: &str,
     installed: &Version,
     mut get: impl FnMut(&str, usize) -> Result<Vec<u8>>,
-) -> Result<Option<Package>> {
+) -> Result<Option<Manifest>> {
     ensure!(SYSTEMS.contains(&os));
     let header = get(&format!("{RELEASES}/latest/download/{os}.manifest"), 384)?;
     let info = Manifest::parse(std::str::from_utf8(&header)?.trim_end())?;
@@ -70,13 +70,30 @@ fn check(
     if info.version <= *installed {
         return Ok(None);
     }
-    let url = format!("{RELEASES}/download/v{}/{os}.glide", info.version);
+    // Discovery is intentionally metadata-only: the payload is downloaded only
+    // after the user accepts the update in the UI.
+    Ok(Some(info))
+}
+
+fn fetch(info: &Manifest, mut get: impl FnMut(&str, usize) -> Result<Vec<u8>>) -> Result<Package> {
+    let url = format!(
+        "{RELEASES}/download/v{}/{os}.glide",
+        info.version,
+        os = info.os
+    );
     let mut bytes = get(&url, info.size + info.header.len() + 1)?;
     let prefix = format!("{}\n", info.header);
     ensure!(bytes.starts_with(prefix.as_bytes()), "release mismatch");
     bytes.drain(..prefix.len());
     info.verify(&bytes)?;
-    Ok(Some(Package { info, bytes }))
+    Ok(Package {
+        info: info.clone(),
+        bytes,
+    })
+}
+
+pub(super) fn fetch_now(info: &Manifest) -> Result<Package> {
+    fetch(info, download)
 }
 
 pub(super) fn start(tx: SyncSender<Event>) {
@@ -91,9 +108,9 @@ pub(super) fn start(tx: SyncSender<Event>) {
                 .ok()
                 .map(|p| p.info.version)
                 .unwrap_or_else(current);
-            let delay = match check(&os, &cached.max(current()), download) {
-                Ok(Some(p)) => {
-                    if tx.send(Event::GitHub(p)).is_err() {
+            let delay = match discover(&os, &cached.max(current()), download) {
+                Ok(Some(info)) => {
+                    if tx.send(Event::GitHubOffer(info)).is_err() {
                         break;
                     }
                     6 * 3600
@@ -114,11 +131,26 @@ mod tests {
     use super::*;
     #[test]
     fn rejects_unsigned_release_before_download() {
-        assert!(check("macos", &current(), |_, _| Ok(
+        assert!(discover("macos", &current(), |_, _| Ok(
             b"glide-v1 macos 99.0.0 1 bad bad".to_vec()
         ))
         .is_err());
     }
+
+    #[test]
+    fn discovery_does_not_download_the_payload() {
+        let mut calls = Vec::new();
+        let result = discover("macos", &Version::new(1, 0, 0), |url, _| {
+            calls.push(url.to_string());
+            Err(anyhow::anyhow!("manifest unavailable"))
+        });
+        assert!(result.is_err());
+        assert_eq!(
+            calls,
+            ["https://github.com/TunaDev0/Glide/releases/latest/download/macos.manifest"]
+        );
+    }
+
     #[test]
     #[ignore = "requires local packaged releases"]
     fn signed_release_github() {
@@ -136,14 +168,16 @@ mod tests {
             Ok(fs::read(path.join("macos.glide"))?)
         };
         let old = Version::new(1, 4, 4);
-        assert!(check("macos", &old, load).unwrap().is_some());
-        assert!(check("macos", &current(), |url, n| {
+        let info = discover("macos", &old, load).unwrap().unwrap();
+        assert_eq!(info.version, current());
+        assert!(fetch(&info, load).is_ok());
+        assert!(discover("macos", &current(), |url, n| {
             assert!(url.ends_with(".manifest"));
             load(url, n)
         })
         .unwrap()
         .is_none());
-        assert!(check("macos", &old, |url, n| {
+        assert!(fetch(&info, |url, n| {
             let mut b = load(url, n)?;
             if url.ends_with(".glide") {
                 *b.last_mut().unwrap() ^= 1;

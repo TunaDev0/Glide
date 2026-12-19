@@ -2,7 +2,7 @@
 
 ## Canale GitHub Releases
 
-Le build release controllano `https://github.com/TunaDev0/Glide/releases/latest/download/macos.manifest` (o `windows.manifest` su Windows) dopo l’avvio e poi ogni sei ore. Se il manifest firmato indica una versione più recente, Glide scarica il pacchetto `macos.glide` o `windows.glide` dalla release con lo stesso numero di versione. Il download usa solo HTTPS; la firma Ed25519 e l’hash SHA-256 vengono verificati prima della cache e di nuovo prima dell’installazione.
+Le build release controllano `https://github.com/TunaDev0/Glide/releases/latest/download/macos.manifest` (o `windows.manifest` su Windows) dopo l’avvio e poi ogni sei ore. Se il manifest firmato indica una versione più recente, Glide mostra un avviso. Solo dopo un clic su **Scarica aggiornamento** scarica il pacchetto `macos.glide` o `windows.glide` dalla release con lo stesso numero di versione. Il download usa solo HTTPS; la firma Ed25519 e l’hash SHA-256 vengono verificati prima della cache e di nuovo prima dell’installazione.
 
 La release deve essere **latest**: non usare il flag GitHub “pre-release”, perché gli URL `/releases/latest/download` non la includono. La parola “beta” va nel titolo e nelle note, non nel flag. Il controllo Internet serve solo agli aggiornamenti: mouse, tastiera, appunti e associazioni continuano a funzionare sulla rete locale senza Internet.
 
@@ -10,7 +10,7 @@ Per creare gli installer dal Mac e pubblicare una nuova versione segui la [guida
 
 ## Distribuzione senza Internet
 
-Il canale peer-to-peer resta attivo. Un computer che ha già scaricato e verificato una release la propone ai computer associati; i pacchetti viaggiano nelle stesse connessioni TLS delle altre sessioni. I due canali usano la stessa cache e la stessa firma, quindi non vengono installati duplicati o versioni meno recenti.
+Il canale peer-to-peer resta attivo. Un computer che ha già scaricato e verificato una release la propone ai computer associati; il trasferimento parte solo dopo la conferma sul computer destinatario e usa le stesse connessioni TLS delle altre sessioni. I due canali usano la stessa cache e la stessa firma, quindi non vengono installati duplicati o versioni meno recenti.
 
 ## Prima installazione
 
@@ -20,7 +20,7 @@ Installa la versione più recente di Glide su ogni computer. Su Mac estrai Glide
 
 Dalla 1.3.0 apri la nuova app Mac distribuita in Glide.zip su un solo computer. Glide importa i pacchetti firmati inclusi e li inoltra ai computer associati connessi. Non occorre scegliere cartelle. Ogni sistema installa solo una versione più recente per la propria piattaforma. Per aggiornare Windows serve anche il pacchetto Windows firmato.
 
-Termina le sessioni di controllo e gli abbinamenti. Dopo cinque secondi di inattività Glide prepara l’aggiornamento e ricontrolla lo stato prima di installarlo. Sul Mac serve una copia scrivibile sullo stesso volume dei dati. Glide conserva la copia precedente e si riavvia. Su Windows Glide avvia il setup silenzioso con riavvio dell’app. Il sistema può richiedere autorizzazioni. Se la preparazione o l’avvio falliscono, Glide riprova dopo cinque minuti.
+Dopo il download e la verifica, Glide mostra **Aggiornamento scaricato**. Puoi scegliere **Più tardi** in entrambe le fasi e riprendere da **Impostazioni → Aggiornamenti e log**. Solo dopo **Riavvia e aggiorna** e cinque secondi di inattività Glide prepara l’aggiornamento e ricontrolla lo stato prima di installarlo. Sul Mac serve una copia scrivibile sullo stesso volume dei dati. Glide conserva la copia precedente e si riavvia. Su Windows Glide avvia il setup silenzioso con riavvio dell’app. Il sistema può richiedere autorizzazioni. Se la preparazione o l’avvio falliscono, Glide mostra un errore e attende un nuovo consenso.
 
 ## Pubblicare una versione dal Mac di sviluppo
 

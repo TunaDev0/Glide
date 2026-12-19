@@ -5,12 +5,16 @@ use anyhow::{ensure, Context, Result};
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
     time::{Duration, Instant},
 };
 
 const QUIET: Duration = Duration::from_secs(5);
-const RETRY: Duration = Duration::from_secs(300);
+pub(super) static RESTARTING: AtomicBool = AtomicBool::new(false);
+pub(super) static WAITING: AtomicBool = AtomicBool::new(false);
 pub(super) static FAILED: Mutex<Option<String>> = Mutex::new(None);
 
 #[derive(Default)]
@@ -18,35 +22,52 @@ pub struct AutoInstaller {
     idle_since: Option<Instant>,
     waiting: Option<&'static str>,
     staging: Option<tokio::task::JoinHandle<Result<Prepared>>>,
-    retry: Option<(String, Instant)>,
+    requested: Option<String>,
 }
 
 impl AutoInstaller {
-    fn eligible(&mut self, idle: bool, now: Instant, version: &str) -> bool {
-        if !idle {
-            self.idle_since = None;
-            return false;
+    /// Arms installation only after the user clicks "Restart and update".
+    pub fn request(&mut self, version: String) {
+        if self.requested.is_some() || cfg!(debug_assertions) {
+            return;
         }
-        if self
-            .retry
-            .as_ref()
-            .is_some_and(|(v, t)| v == version && now < *t)
-        {
+        let status = glide_update_status();
+        if status.ready.as_deref() != Some(&version) || status.downloading {
+            return;
+        }
+        *FAILED.lock().unwrap() = None;
+        self.requested = Some(version);
+        RESTARTING.store(true, Ordering::Release);
+    }
+
+    fn finish(&mut self) {
+        self.requested = None;
+        self.idle_since = None;
+        self.waiting = None;
+        self.staging = None;
+        WAITING.store(false, Ordering::Release);
+        RESTARTING.store(false, Ordering::Release);
+    }
+
+    fn eligible(&mut self, idle: bool, now: Instant) -> bool {
+        if !idle || self.requested.is_none() {
+            self.idle_since = None;
             return false;
         }
         now.duration_since(*self.idle_since.get_or_insert(now)) >= QUIET
     }
 
     pub async fn tick(&mut self, blocked: Option<&'static str>) -> bool {
-        if cfg!(debug_assertions) {
-            return false;
-        }
-        let status = glide_update_status();
-        let Some(version) = status.available else {
-            self.idle_since = None;
+        let Some(version) = self.requested.clone() else {
             return false;
         };
-        let reason = blocked.or(status.progress.map(|_| "transfer"));
+        let status = glide_update_status();
+        if status.ready.as_ref() != Some(&version) {
+            self.finish();
+            return false;
+        }
+        let reason = blocked.or(status.downloading.then_some("transfer"));
+        WAITING.store(reason.is_some(), Ordering::Release);
         if reason != self.waiting {
             record(format!(
                 "update {version} waiting for {}",
@@ -54,7 +75,7 @@ impl AutoInstaller {
             ));
             self.waiting = reason;
         }
-        if !self.eligible(reason.is_none(), Instant::now(), &version) {
+        if !self.eligible(reason.is_none(), Instant::now()) {
             return false;
         }
         match self.staging.as_ref() {
@@ -80,6 +101,7 @@ impl AutoInstaller {
                 prepared.commit()?;
                 Ok(true)
             });
+        self.finish();
         match result {
             Ok(true) => {
                 record(format!("update installed or handed to installer {version}"));
@@ -89,7 +111,6 @@ impl AutoInstaller {
             Err(error) => {
                 record(format!("update failed {version}: {error:#}"));
                 *FAILED.lock().unwrap() = Some(version.clone());
-                self.retry = Some((version, Instant::now() + RETRY));
                 false
             }
         }
@@ -278,13 +299,15 @@ mod tests {
     fn activity_restarts_the_quiet_period() {
         let mut state = AutoInstaller::default();
         let t = Instant::now();
-        assert!(!state.eligible(true, t, "2.0.0"));
-        assert!(!state.eligible(false, t + QUIET, "2.0.0"));
-        assert!(!state.eligible(true, t + QUIET, "2.0.0"));
-        assert!(state.eligible(true, t + QUIET + QUIET, "2.0.0"));
-        state.retry = Some(("2.0.0".into(), t + RETRY));
-        assert!(!state.eligible(true, t + QUIET + QUIET, "2.0.0"));
-        assert!(state.eligible(true, t + QUIET + QUIET, "2.1.0"));
+        assert!(!state.eligible(true, t));
+        assert!(!state.eligible(true, t + QUIET));
+        state.requested = Some("2.0.0".into());
+        assert!(!state.eligible(true, t));
+        assert!(!state.eligible(false, t + QUIET));
+        assert!(!state.eligible(true, t + QUIET));
+        assert!(state.eligible(true, t + QUIET + QUIET));
+        state.finish();
+        assert!(!state.eligible(true, t + QUIET + QUIET + QUIET));
     }
 }
 
