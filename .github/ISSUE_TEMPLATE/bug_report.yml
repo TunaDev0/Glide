@@ -1,0 +1,47 @@
+name: Bug report
+description: Report a problem with the Glide desktop app.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected Glide to do.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Start from opening Glide and include the action that triggers the problem.
+      placeholder: |
+        1. Open Glide on both computers.
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Glide and OS versions
+      description: Include the Glide version and OS version on each affected computer. For input issues, say which computer has the mouse and keyboard.
+      placeholder: |
+        Controller: Glide 1.5.4, macOS 15 (Apple Silicon)
+        Other computer: Glide 1.5.4, Windows 11 (x64)
+    validations:
+      required: true
+  - type: dropdown
+    id: connection_stage
+    attributes:
+      label: Where did the connection fail?
+      options:
+        - The computers could not find each other
+        - The computers appeared but pairing failed
+        - The computers were paired but did not reconnect
+        - The computers connected but the cursor or keyboard did not transfer
+        - The connection dropped during use
+        - The problem is unrelated to the connection
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Use Open logs in Glide settings and paste the relevant lines from both computers if available. Remove pairing codes, IP addresses, device names, and personal data before posting.
