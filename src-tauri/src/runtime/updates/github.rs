@@ -3,7 +3,7 @@ use super::*;
 use std::io::Read;
 use std::process::{Command, Stdio};
 
-const RELEASES: &str = "https://github.com/TunaDev0/glide-app/releases";
+const RELEASES: &str = "https://github.com/TunaDev0/Glide/releases";
 
 fn download(url: &str, limit: usize) -> Result<Vec<u8>> {
     #[cfg(target_os = "macos")]

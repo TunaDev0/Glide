@@ -1,0 +1,82 @@
+name: Desktop builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, ci/desktop-builds]
+    paths:
+      - '.github/workflows/desktop.yml'
+      - 'crates/**'
+      - 'src/**'
+      - 'src-tauri/**'
+      - 'Cargo.*'
+      - 'package*.json'
+      - 'vite.config.ts'
+      - 'index.html'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: cargo test --workspace --locked
+      - name: Build Windows x64 NSIS installer
+        if: runner.os == 'Windows'
+        run: npm run tauri -- build --bundles nsis --target x86_64-pc-windows-msvc
+      - name: Install and verify the Windows binary
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe)
+          if ($files.Count -ne 1) { throw 'Expected one NSIS installer' }
+          Copy-Item $files[0] Glide-Setup.exe
+          $dest = "$env:RUNNER_TEMP\GlideTest"
+          $proc = Start-Process -FilePath $files[0].FullName -ArgumentList "/S /D=$dest" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "NSIS exit $($proc.ExitCode)" }
+          $exe = Get-Item "$dest\glide.exe"
+          $bytes = [IO.File]::ReadAllBytes($exe.FullName)
+          $pe = [BitConverter]::ToInt32($bytes, 60)
+          if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x8664) { throw 'Expected x64' }
+          Get-FileHash Glide-Setup.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Windows'
+        with:
+          name: windows-x64
+          path: Glide-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build macOS universal test bundle
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          npm run tauri -- build --target universal-apple-darwin --bundles app
+          app=target/universal-apple-darwin/release/bundle/macos/Glide.app
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/glide"
+          ditto -c -k --keepParent "$app" Glide-test.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'macOS'
+        with:
+          name: macos-universal-test
+          path: Glide-test.zip
+          if-no-files-found: error
+          retention-days: 7
