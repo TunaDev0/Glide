@@ -11,3 +11,8 @@ landing/
 .taste-skill/
 reports/
 *.zip
+
+# Impeccable local hook consent and runtime cache
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+.impeccable/hook.pending.json
