@@ -6,23 +6,28 @@
   Share copied text over your local network, even when the internet is down.</p>
   <p>
     <a href="https://github.com/TunaDev0/Glide/releases/latest/download/Glide.dmg"><strong>Download for macOS ↓</strong></a>
+    &nbsp; · &nbsp; <a href="https://github.com/TunaDev0/Glide/releases/download/v1.5.0/Glide-Setup.exe"><strong>Download for Windows ↓</strong></a>
     &nbsp; · &nbsp; <a href="https://tunadev0.github.io/glide-site/">Try the interactive demo</a>
     &nbsp; · &nbsp; <a href="https://github.com/TunaDev0/Glide/releases/latest">Release notes</a>
   </p>
   <p><a href="https://tunadev0.github.io/glide-site/"><img src="docs/glide-desk.svg" width="100%" alt="A pointer crosses from a laptop to a desktop display and back. Open the interactive Glide demo."></a></p>
-  <p><strong>Public beta</strong> · macOS 12+ · Apple Silicon and Intel · <a href="LICENSE">MIT license</a></p>
+  <p><strong>Public beta</strong> · macOS 12+ · Apple Silicon and Intel · Windows 10/11 x64 · <a href="LICENSE">MIT license</a></p>
 </div>
 
 Glide is an open-source software KVM for computers you can see from your desk. Each computer keeps its own display. Glide sends input and optional clipboard text directly between paired devices. It needs no account, cloud relay or video stream.
 
 > [!IMPORTANT]
-> The Mac beta is **ad-hoc signed and not notarized by Apple**. Review the [release files](https://github.com/TunaDev0/Glide/releases/latest) before installing. The Windows backend is available in source, but there is no verified public Windows installer yet.
+> The Mac beta is **ad-hoc signed and not notarized by Apple**. Review the [release files](https://github.com/TunaDev0/Glide/releases/latest) before installing. The **Windows Public Beta** installer is unsigned and may trigger Microsoft Defender SmartScreen.
 
 [Get started](#get-started) · [Multiple monitors](#multiple-monitors) · [Troubleshooting](#troubleshooting) · [Security](#security-and-updates) · [Build from source](#build-from-source)
 
 ## Get started
 
-### 1. Install on both Macs
+### 1. Install on each computer
+
+**Windows 10/11 x64** · [Download Glide-Setup.exe](https://github.com/TunaDev0/Glide/releases/download/v1.5.0/Glide-Setup.exe) and compare its SHA-256 hash with the [Windows checksum](https://github.com/TunaDev0/Glide/releases/download/v1.5.0/Glide-Setup.exe.sha256). Run the setup, open Glide and name your PC. This beta is a manual install. [CI tested installation](https://github.com/TunaDev0/Glide/actions/runs/50509655979) and checked the installed x64 binary. Physical Mac-to-PC control still needs testing.
+
+**macOS 12+** · Apple Silicon and Intel
 
 Download the [universal DMG](https://github.com/TunaDev0/Glide/releases/latest/download/Glide.dmg) or [ZIP archive](https://github.com/TunaDev0/Glide/releases/latest/download/Glide.zip). Open the disk image or extract the archive, then drag **Glide** into **Applications** on each Mac.
 
@@ -40,14 +45,14 @@ Look for `Glide.dmg: OK`. If the check fails, stop and confirm that both files c
 
 </details>
 
-Open Glide and give each Mac a recognizable name. If macOS displays a warning, review [Apple’s guidance for opening apps safely](https://support.apple.com/en-us/102445). Grant **Accessibility** and **Input Monitoring** on both Macs and allow local network access when prompted.
+Open Glide and give each Mac a recognizable name. If macOS displays a warning, review [Apple’s guidance for opening apps safely](https://support.apple.com/en-us/102445). Grant **Accessibility** and **Input Monitoring** on each Mac and allow local network access when prompted.
 
 ### 2. Pair and arrange
 
-1. Connect the Macs to the same trusted local network. Choose **Add computer** if you have already finished setup.
+1. Connect the computers to the same trusted local network. Choose **Add computer** if you have already finished setup.
 2. Compare the six-digit codes on both screens. Choose **Confirm pairing** on both computers only if the codes match.
 3. In **Screen layout**, drag the computers into the same positions as on your desk. You can also focus a tile and use the arrow keys.
-4. Choose **Start remote control**. Open a blank document on the other Mac, move across the shared edge, click the document and type a few letters.
+4. Choose **Start remote control**. Open a blank document on the other computer, move across the shared edge, click the document and type a few letters.
 
 ### 3. Switch back
 
@@ -76,7 +81,7 @@ Glide uses each display’s relative size and position. Only exposed outer edges
 | --- | --- |
 | The other computer never appears | Check local network access on both machines. Guest Wi-Fi may isolate devices or block UDP discovery. |
 | The code expired or the numbers differ | Decline the request, start pairing again and compare both screens. |
-| Control stopped working after an update | Recheck Accessibility and Input Monitoring on both Macs. macOS may request permission again. |
+| Control stopped working after an update | Recheck Accessibility and Input Monitoring on each Mac. macOS may request permission again. |
 | The pointer crosses on the wrong side | Check the arrangement in **Screen layout**. Use **Reset layout** to start over. |
 | Typing works but paste does not | Check **Settings → Sync clipboard** on both computers. Glide shares text. Leave it off to keep copied text local. |
 
@@ -112,7 +117,7 @@ The last command starts Vite and opens the native desktop app. To work on the in
 
 **Building Windows from a Mac?** Run `scripts/desktop-release.sh --test` from the latest main checkout with GitHub CLI authenticated. GitHub Actions builds on native Windows and macOS runners. [Get the installers and review the release checklist](docs/RELEASE.md).
 
-**Windows 10/11 x64** requires WebView2, MSVC and the Windows SDK. On Windows, run [Build-Windows.cmd](Build-Windows.cmd) or follow the [Windows build guide](docs/BUILD-WINDOWS.md) (Italian). Compile and test native Windows changes on Windows.
+**Compiling locally on Windows 10/11 x64** requires WebView2, MSVC and the Windows SDK. On Windows, run [Build-Windows.cmd](Build-Windows.cmd) or follow the [Windows build guide](docs/BUILD-WINDOWS.md) (Italian). Compile and test native Windows changes on Windows.
 
 <details>
 <summary>Repository map</summary>
