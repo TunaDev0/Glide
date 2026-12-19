@@ -2,7 +2,7 @@
 
 ## Canale GitHub Releases
 
-Le build release controllano `https://github.com/TunaDev0/glide-app/releases/latest/download/macos.manifest` (o `windows.manifest` su Windows) dopo l’avvio e poi ogni sei ore. Se il manifest firmato indica una versione più recente, Glide scarica il pacchetto `macos.glide` o `windows.glide` dalla release con lo stesso numero di versione. Il download usa solo HTTPS; la firma Ed25519 e l’hash SHA-256 vengono verificati prima della cache e di nuovo prima dell’installazione.
+Le build release controllano `https://github.com/TunaDev0/Glide/releases/latest/download/macos.manifest` (o `windows.manifest` su Windows) dopo l’avvio e poi ogni sei ore. Se il manifest firmato indica una versione più recente, Glide scarica il pacchetto `macos.glide` o `windows.glide` dalla release con lo stesso numero di versione. Il download usa solo HTTPS; la firma Ed25519 e l’hash SHA-256 vengono verificati prima della cache e di nuovo prima dell’installazione.
 
 La release deve essere **latest**: non usare il flag GitHub “pre-release”, perché gli URL `/releases/latest/download` non la includono. La parola “beta” va nel titolo e nelle note, non nel flag. Il controllo Internet serve solo agli aggiornamenti: mouse, tastiera, appunti e associazioni continuano a funzionare sulla rete locale senza Internet.
 
@@ -13,7 +13,7 @@ scripts/package-mac.sh
 scripts/publish-github.sh
 ```
 
-Lo script verifica ZIP, app, manifest e payload, crea `Glide.dmg` e `SHA256SUMS.txt`, quindi crea o aggiorna la release `v<versione>` su `TunaDev0/glide-app`. Prima committa la versione nei sorgenti: lo script pubblica il tag dalla revisione `HEAD`, così anche “Source code” contiene l’app completa. Per un’altra organizzazione imposta `GLIDE_GITHUB_REPO`. Quando esiste un installer Windows verificato, firma prima `node scripts/release.mjs windows /percorso/Glide_<versione>_x64-setup.exe`; i file `windows.glide` e `windows.manifest` vengono inclusi automaticamente.
+Lo script verifica ZIP, app, manifest e payload, crea `Glide.dmg` e `SHA256SUMS.txt`, quindi crea o aggiorna la release `v<versione>` su `TunaDev0/Glide`. Prima committa la versione nei sorgenti: lo script pubblica il tag dalla revisione `HEAD`, così anche “Source code” contiene l’app completa. Per un’altra organizzazione imposta `GLIDE_GITHUB_REPO`. Quando esiste un installer Windows verificato, firma prima `node scripts/release.mjs windows /percorso/Glide_<versione>_x64-setup.exe`; i file `windows.glide` e `windows.manifest` vengono inclusi automaticamente.
 
 ## Distribuzione senza Internet
 

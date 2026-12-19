@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 344" width="1200" height="344" role="img" aria-labelledby="title description">
+  <title id="title">One pointer, two Macs</title>
+  <desc id="description">The pointer moves from a MacBook to a desktop display and returns across their shared edge.</desc>
+  <style>
+    .pointer { transform: translate(445px,184px); animation: travel 7s ease-in-out infinite }
+    @keyframes travel {
+      0%,100% {transform:translate(405px,180px)}
+      22% {transform:translate(550px,141px)}
+      35% {transform:translate(702px,141px)}
+      52%,65% {transform:translate(888px,102px)}
+      77% {transform:translate(692px,165px)}
+      90% {transform:translate(535px,165px)}
+    }
+    @media(prefers-reduced-motion:reduce){.pointer{animation:none}}
+  </style>
+  <defs>
+    <radialGradient id="room"><stop stop-color="#106163"/><stop offset="1" stop-color="#060c11"/></radialGradient>
+    <linearGradient id="metal"><stop stop-color="#61717e"/><stop offset=".35" stop-color="#d5e0e0"/><stop offset=".8" stop-color="#64707b"/><stop offset="1" stop-color="#afbec1"/></linearGradient>
+    <linearGradient id="night" x2="0" y2="1"><stop stop-color="#071227"/><stop offset="1" stop-color="#0b555e"/></linearGradient>
+    <linearGradient id="silk" x2=".2" y2="1"><stop stop-color="#91ffe3"/><stop offset=".42" stop-color="#05adab"/><stop offset="1" stop-color="#092345"/></linearGradient>
+    <clipPath id="displays"><rect x="198" y="75" width="370" height="216" rx="8"/><rect x="642" y="35" width="444" height="250" rx="8"/></clipPath>
+    <path id="wave" d="M140 112 Q282 332 485 180 T810 134 Q990 285 1120 72 V330 H140Z"/>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#8affdc" opacity=".14"/></pattern>
+  </defs>
+  <rect width="1200" height="344" fill="url(#room)" rx="24"/>
+  <rect width="1200" height="344" fill="url(#dots)" rx="24"/>
+  <g fill="#060a0e" stroke="url(#metal)" stroke-width="2">
+    <rect x="188" y="65" width="390" height="237" rx="16"/>
+    <rect x="632" y="25" width="464" height="270" rx="16"/>
+  </g>
+  <path fill="url(#metal)" d="M119 300H610Q607 312 587 312H142Q122 312 119 300M824 296H904L910 312H818ZM783 312H945V316H783Z"/>
+  <g clip-path="url(#displays)">
+    <rect width="1200" height="344" fill="url(#night)"/>
+    <use xlink:href="#wave" fill="url(#silk)" stroke="#97ffe3" stroke-width="2"/>
+    <use xlink:href="#wave" y="19" fill="url(#silk)" opacity=".55"/>
+    <use xlink:href="#wave" y="46" fill="url(#night)" opacity=".65"/>
+    <path d="M100 222C342 30 543 323 800 173S981 91 1120 135" fill="none" stroke="#dcfff8" opacity=".38"/>
+  </g>
+  <path d="M490 151H731" stroke="#dbfffb" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 11" opacity=".75"/>
+  <g class="pointer">
+    <circle r="35" fill="#b5fff6" opacity=".12"/>
+    <path d="M0 0L42 30 22 33 11 51Z" fill="#fff" stroke="#082431" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+</svg>
