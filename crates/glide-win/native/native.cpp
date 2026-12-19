@@ -46,12 +46,6 @@ static const ULONG_PTR GLIDE_MARKER = 0x4C494445UL;
 
 typedef void (*GlideEventCallback)(int32_t kind, int64_t a, int64_t b, int64_t c, int64_t d);
 
-// macOS CGEventFlags, kept on the wire for cross-platform shortcuts.
-static const uint64_t MAC_FLAG_COMMAND = 0x00100000;
-static const uint64_t MAC_FLAG_SHIFT = 0x00020000;
-static const uint64_t MAC_FLAG_CONTROL = 0x00040000;
-static const uint64_t MAC_FLAG_ALT = 0x00080000;
-
 static std::atomic<int> g_mode{GLIDE_MODE_LOCAL};
 static std::atomic<int> g_edge_mask{0};
 static std::atomic<int> g_width{1920};
@@ -626,13 +620,15 @@ extern "C" void glide_native_inject_scroll_ex(int32_t dx, int32_t dy, int32_t co
 }
 
 extern "C" void glide_native_inject_key(uint16_t keycode, uint8_t action, uint64_t flags, bool is_modifier) {
-    (void)flags;
-    (void)is_modifier;
     if (g_mode.load() != GLIDE_MODE_RECEIVING) return;
     if (g_return_latch.load()) return;
     uint32_t vk = vk_from_mac(keycode);
     if (!vk) return;
-    bool down = action != 1;
+    // macOS FlagsChanged carries the state in flags, not in action. Honour it
+    // so Command, Option, Shift and Control are released on the Windows peer.
+    const bool down = mac_key_down(
+        keycode, action, flags, is_modifier,
+        g_injected_keys.find((int)vk) != g_injected_keys.end());
     post_key(vk, down);
     if (down) g_injected_keys.insert((int)vk);
     else g_injected_keys.erase((int)vk);

@@ -23,6 +23,17 @@ static void expect_mac(uint32_t vk, uint16_t code, const char* what) {
     }
 }
 
+static void expect_down(uint16_t keycode, uint8_t action, uint64_t flags, bool is_modifier,
+                        bool already_down, bool expected, const char* what) {
+    const bool got = mac_key_down(keycode, action, flags, is_modifier, already_down);
+    if (got != expected) {
+        std::printf("FAIL %s: key %u action %u flags 0x%llX -> %s, want %s\n",
+                    what, keycode, action, (unsigned long long)flags,
+                    got ? "down" : "up", expected ? "down" : "up");
+        ++g_failures;
+    }
+}
+
 int main() {
     // Physical anchors: macOS keycode and the Windows virtual key of the same key.
     const struct {
@@ -83,6 +94,30 @@ int main() {
         std::printf("FAIL extended-key classification\n");
         ++g_failures;
     }
+
+    // Modifiers must release when their flag clears. This is the exact symptom
+    // that used to leave Command/Option/Shift held on the Windows peer.
+    expect_down(55, 0, MAC_FLAG_COMMAND, true, false, true, "left Command down");
+    expect_down(55, 0, 0, true, true, false, "left Command released");
+    expect_down(54, 0, MAC_FLAG_COMMAND, true, false, true, "right Command down");
+    expect_down(54, 0, 0, true, true, false, "right Command released");
+    expect_down(59, 0, MAC_FLAG_CONTROL, true, false, true, "left Control down");
+    expect_down(59, 0, 0, true, true, false, "left Control released");
+    expect_down(62, 0, MAC_FLAG_CONTROL, true, false, true, "right Control down");
+    expect_down(62, 0, 0, true, true, false, "right Control released");
+    expect_down(56, 0, MAC_FLAG_SHIFT, true, false, true, "left Shift down");
+    expect_down(56, 0, 0, true, true, false, "left Shift released");
+    expect_down(60, 0, MAC_FLAG_SHIFT, true, false, true, "right Shift down");
+    expect_down(60, 0, 0, true, true, false, "right Shift released");
+    expect_down(58, 0, MAC_FLAG_ALT, true, false, true, "left Option down");
+    expect_down(58, 0, 0, true, true, false, "left Option released");
+    expect_down(61, 0, MAC_FLAG_ALT, true, false, true, "right Option down");
+    expect_down(61, 0, 0, true, true, false, "right Option released");
+    expect_down(57, 0, 0, true, false, true, "Caps Lock first press");
+    expect_down(57, 0, 0, true, true, false, "Caps Lock second press");
+    expect_down(12, 0, 0, false, false, true, "Q down");
+    expect_down(12, 1, 0, false, true, false, "Q up");
+    expect_down(12, 2, 0, false, true, true, "Q repeat");
 
     if (g_failures == 0) {
         std::printf("keymap: all %zu anchors and round trips pass\n", sizeof(anchors) / sizeof(anchors[0]));

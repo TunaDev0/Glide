@@ -29,6 +29,11 @@ enum : uint32_t {
 };
 #endif
 
+static const uint64_t MAC_FLAG_COMMAND = 0x00100000;
+static const uint64_t MAC_FLAG_SHIFT = 0x00020000;
+static const uint64_t MAC_FLAG_CONTROL = 0x00040000;
+static const uint64_t MAC_FLAG_ALT = 0x00080000;
+
 struct MacKey {
     uint16_t code;
     bool is_modifier;
@@ -148,6 +153,28 @@ static uint32_t vk_from_mac(uint16_t code) {
         default: break;
     }
     return 0;
+}
+
+static uint64_t mac_modifier_mask(uint16_t keycode) {
+    switch (keycode) {
+        case 55: case 54: return MAC_FLAG_COMMAND;
+        case 56: case 60: return MAC_FLAG_SHIFT;
+        case 58: case 61: return MAC_FLAG_ALT;
+        case 59: case 62: return MAC_FLAG_CONTROL;
+        default: return 0;
+    }
+}
+
+static bool mac_key_down(uint16_t keycode, uint8_t action, uint64_t flags, bool is_modifier, bool already_down) {
+    if (!is_modifier) return action != 1;
+    if (keycode == 57) {
+        // Caps Lock is a toggle, not a hold. `already_down` is the receiver's
+        // current injected Caps Lock state (on macOS and Windows alike).
+        return !already_down;
+    }
+    const uint64_t mask = mac_modifier_mask(keycode);
+    if (mask != 0) return (flags & mask) != 0;
+    return action != 1;
 }
 
 static bool is_extended_vk(uint32_t vk) {
