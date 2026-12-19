@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Glide usa la rete locale per trovare e collegare i tuoi Mac senza alcun server esterno.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_glide._udp</string>
+  </array>
+  <key>LSUIElement</key>
+  <false/>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>HumanInterfaceDeviceUsageDescription</key>
+  <string>Glide controlla mouse e tastiera per condividere l'input tra i tuoi Mac.</string>
+</dict>
+</plist>

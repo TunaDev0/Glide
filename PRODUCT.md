@@ -1,0 +1,2 @@
+# Glide
+Glide è un’utilità desktop React e Tauri per usare mouse e tastiera tra Mac e PC sulla stessa rete. Chi configura una scrivania deve riconoscere il proprio computer, concedere i permessi necessari, verificare il codice su entrambi i computer e disporre gli schermi come sulla scrivania. Il primo risultato utile è attraversare il bordo giusto e poter rientrare. Le associazioni e le preferenze esistenti devono restare disponibili. L’interfaccia supporta italiano e inglese, tastiera e movimento ridotto.

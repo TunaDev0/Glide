@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permessi minimi della finestra Glide",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

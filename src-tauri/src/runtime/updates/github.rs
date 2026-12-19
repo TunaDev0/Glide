@@ -1,0 +1,155 @@
+//! Public release discovery. Only the update worker writes the shared cache.
+use super::*;
+use std::io::Read;
+use std::process::{Command, Stdio};
+
+const RELEASES: &str = "https://github.com/TunaDev0/glide-app/releases";
+
+fn download(url: &str, limit: usize) -> Result<Vec<u8>> {
+    #[cfg(target_os = "macos")]
+    let mut command = Command::new("/usr/bin/curl");
+    #[cfg(windows)]
+    let mut command = {
+        use std::os::windows::process::CommandExt;
+        let mut cmd = Command::new(
+            PathBuf::from(
+                std::env::var_os("SystemRoot").ok_or_else(|| anyhow::anyhow!("SystemRoot"))?,
+            )
+            .join("System32/curl.exe"),
+        );
+        cmd.creation_flags(0x08000000);
+        cmd
+    };
+    let mut child = command
+        .args([
+            "-q",
+            "--silent",
+            "--fail",
+            "--location",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
+            "--max-redirs",
+            "5",
+            "--connect-timeout",
+            "10",
+            "--max-time",
+            "180",
+            url,
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut data = Vec::new();
+    let result = child
+        .stdout
+        .take()
+        .unwrap()
+        .take(limit as u64 + 1)
+        .read_to_end(&mut data);
+    if result.is_err() || data.len() > limit {
+        let _ = child.kill();
+    }
+    let status = child.wait()?;
+    result?;
+    ensure!(status.success() && data.len() <= limit, "download failed");
+    Ok(data)
+}
+
+fn check(
+    os: &str,
+    installed: &Version,
+    mut get: impl FnMut(&str, usize) -> Result<Vec<u8>>,
+) -> Result<Option<Package>> {
+    ensure!(SYSTEMS.contains(&os));
+    let header = get(&format!("{RELEASES}/latest/download/{os}.manifest"), 384)?;
+    let info = Manifest::parse(std::str::from_utf8(&header)?.trim_end())?;
+    ensure!(info.os == os, "wrong platform");
+    if info.version <= *installed {
+        return Ok(None);
+    }
+    let url = format!("{RELEASES}/download/v{}/{os}.glide", info.version);
+    let mut bytes = get(&url, info.size + info.header.len() + 1)?;
+    let prefix = format!("{}\n", info.header);
+    ensure!(bytes.starts_with(prefix.as_bytes()), "release mismatch");
+    bytes.drain(..prefix.len());
+    info.verify(&bytes)?;
+    Ok(Some(Package { info, bytes }))
+}
+
+pub(super) fn start(tx: SyncSender<Event>) {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(15));
+        let os = glide_core::default_platform();
+        loop {
+            let cached = Package::read(&root().join(format!("{os}.glide")), &os)
+                .ok()
+                .map(|p| p.info.version)
+                .unwrap_or_else(current);
+            let delay = match check(&os, &cached.max(current()), download) {
+                Ok(Some(p)) => {
+                    if tx.send(Event::GitHub(p)).is_err() {
+                        break;
+                    }
+                    6 * 3600
+                }
+                Ok(None) => 6 * 3600,
+                Err(e) => {
+                    record(format!("update GitHub unavailable: {e}"));
+                    1800
+                }
+            };
+            std::thread::sleep(Duration::from_secs(delay));
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rejects_unsigned_release_before_download() {
+        assert!(check("macos", &current(), |_, _| Ok(
+            b"glide-v1 macos 99.0.0 1 bad bad".to_vec()
+        ))
+        .is_err());
+    }
+    #[test]
+    #[ignore = "requires local packaged releases"]
+    fn signed_release_github() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../releases")
+            .join(current().to_string());
+        let load = |url: &str, _| {
+            if url.ends_with("/latest/download/macos.manifest") {
+                return Ok(fs::read(path.join("macos.manifest"))?);
+            }
+            assert_eq!(
+                url,
+                format!("{RELEASES}/download/v{}/macos.glide", current())
+            );
+            Ok(fs::read(path.join("macos.glide"))?)
+        };
+        let old = Version::new(1, 4, 4);
+        assert!(check("macos", &old, load).unwrap().is_some());
+        assert!(check("macos", &current(), |url, n| {
+            assert!(url.ends_with(".manifest"));
+            load(url, n)
+        })
+        .unwrap()
+        .is_none());
+        assert!(check("macos", &old, |url, n| {
+            let mut b = load(url, n)?;
+            if url.ends_with(".glide") {
+                *b.last_mut().unwrap() ^= 1;
+            }
+            Ok(b)
+        })
+        .is_err());
+    }
+}

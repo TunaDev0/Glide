@@ -1,0 +1,11 @@
+[package]
+name = "glide-mac"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+glide-core.workspace = true
+thiserror.workspace = true
+
+[build-dependencies]
+cc = "1"

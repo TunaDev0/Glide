@@ -1,0 +1,13 @@
+node_modules
+dist
+target
+.DS_Store
+*.log
+src-tauri/gen
+
+.glide-signing/
+releases/
+landing/
+.taste-skill/
+reports/
+*.zip

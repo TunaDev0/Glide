@@ -1,0 +1,11 @@
+[package]
+name = "glide-win"
+version.workspace = true
+edition.workspace = true
+description = "Windows input, clipboard and gesture bridge for Glide"
+
+[dependencies]
+glide-core = { workspace = true }
+
+[build-dependencies]
+cc = "1"
