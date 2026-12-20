@@ -61,9 +61,11 @@ fn restrict_private_path(path: &Path, directory: bool) -> Result<()> {
         } else {
             "SYSTEM:F"
         };
+        use std::os::windows::process::CommandExt;
         let status = std::process::Command::new("icacls")
             .arg(path)
             .args(["/inheritance:r", "/grant:r", &user_grant, "/grant:r", system_grant])
+            .creation_flags(0x08000000)
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status()
