@@ -16,6 +16,10 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tokio::task::JoinHandle;
 
+const MAX_PENDING_HANDSHAKES: usize = 32;
+const MAX_PENDING_NETWORK_MESSAGES: usize = 64;
+static NETWORK_MESSAGE_SLOTS: std::sync::LazyLock<Arc<tokio::sync::Semaphore>> =
+    std::sync::LazyLock::new(|| Arc::new(tokio::sync::Semaphore::new(MAX_PENDING_NETWORK_MESSAGES)));
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
@@ -241,19 +245,28 @@ pub fn spawn_accept_loop(
     events: UnboundedSender<Event>,
 ) -> JoinHandle<()> {
     tokio::spawn(async move {
+        let slots = Arc::new(tokio::sync::Semaphore::new(MAX_PENDING_HANDSHAKES));
         loop {
             match listener.accept().await {
                 Ok((tcp, addr)) => {
+                    let allow_loopback =
+                        std::env::var("GLIDE_ALLOW_LOOPBACK").ok().as_deref() == Some("1");
+                    if !glide_net::is_allowed_source(addr.ip(), allow_loopback) {
+                        continue;
+                    }
+                    let Ok(slot) = slots.clone().try_acquire_owned() else {
+                        continue;
+                    };
                     let identity = identity.clone();
                     let local = local.clone();
                     let events = events.clone();
                     tokio::spawn(async move {
                         match accept_one(tcp, &identity, &local).await {
                             Ok(established) => {
-                                let _ = events.send(Event::Incoming { addr, established });
+                                let _ = events.send(Event::Incoming { addr, established, _slot: slot });
                             }
-                            Err(reason) => {
-                                let _ = events.send(Event::HandshakeFailed { addr, reason });
+                            Err(_) => {
+                                let _ = events.send(Event::HandshakeFailed { _slot: slot });
                             }
                         }
                     });
@@ -290,7 +303,10 @@ pub fn spawn_reader(
         loop {
             match glide_net::recv_frame::<_, WireMessage>(&mut reader).await {
                 Ok(Some(message)) => {
-                    if events.send(Event::Message { conn_id, message }).is_err() {
+                    let Ok(slot) = NETWORK_MESSAGE_SLOTS.clone().acquire_owned().await else {
+                        return;
+                    };
+                    if events.send(Event::Message { conn_id, message, _slot: Some(slot) }).is_err() {
                         return;
                     }
                 }

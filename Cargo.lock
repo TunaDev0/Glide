@@ -1542,6 +1542,7 @@ dependencies = [
  "hex",
  "if-addrs",
  "libc",
+ "rand",
  "rcgen",
  "rustls",
  "serde",

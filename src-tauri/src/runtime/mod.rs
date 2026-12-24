@@ -3,6 +3,7 @@
 
 pub mod clipboard;
 pub mod connection;
+pub mod guard;
 pub mod input;
 pub mod net;
 pub mod updates;
@@ -56,6 +57,7 @@ pub enum Command {
     RetryNow,
     UpdateSettings { patch: SettingsPatchInput },
     ForgetDevice { device_id: String },
+    AllowControl { device_id: String },
     DismissNotice { id: String },
     DismissError,
     DownloadUpdate(String),
@@ -79,10 +81,10 @@ pub struct CommandEnvelope {
 
 pub enum Event {
     PeerSeen(DiscoveredPeer),
-    Incoming { addr: SocketAddr, established: net::Established },
-    HandshakeFailed { addr: SocketAddr, reason: String },
+    Incoming { addr: SocketAddr, established: net::Established, _slot: tokio::sync::OwnedSemaphorePermit },
+    HandshakeFailed { _slot: tokio::sync::OwnedSemaphorePermit },
     DialResult { addr: SocketAddr, mode: HelloMode, result: Result<net::Established, String> },
-    Message { conn_id: u64, message: WireMessage },
+    Message { conn_id: u64, message: WireMessage, _slot: Option<tokio::sync::OwnedSemaphorePermit> },
     Disconnected { conn_id: u64, reason: String },
     Input(crate::platform::InputEvent),
     ClipboardLocal { text: String, hash: u64 },
@@ -100,12 +102,12 @@ async fn next_event(rx: &mut UnboundedReceiver<Event>, queued: &mut Option<Event
 // Collapse only a burst already waiting for injection. Never cross a button,
 // key, session change, direction reversal or a different connection.
 fn drain_motion(first: &mut Event, rx: &mut UnboundedReceiver<Event>, queued: &mut Option<Event>) -> u32 {
-    let Event::Message {conn_id, message: WireMessage::Move {dx,dy}} = first else { return 0 };
+    let Event::Message {conn_id, message: WireMessage::Move {dx,dy}, ..} = first else { return 0 };
     let mut count=0;
     for _ in 0..15 {
         let Ok(next) = rx.try_recv() else { break };
         match next {
-            Event::Message {conn_id:id, message: WireMessage::Move {dx:x,dy:y}}
+            Event::Message {conn_id:id, message: WireMessage::Move {dx:x,dy:y}, ..}
                 if id==*conn_id && i64::from(*dx)*i64::from(x)>=0 && i64::from(*dy)*i64::from(y)>=0 => {
                 *dx=dx.saturating_add(x);
                 *dy=dy.saturating_add(y);
@@ -297,6 +299,7 @@ pub struct Runtime {
     pub notice_at: Option<Instant>,
     pub discovered: HashMap<String, PeerEntry>,
     pub pairing: Option<PairingState>,
+    pub pairing_starts: Vec<u64>,
     pub conns: HashMap<String, ActiveConn>,
     pub sessions: HashMap<String, SessionState>,
     pub peer_permissions: HashMap<String, PermissionsView>,
@@ -323,6 +326,7 @@ pub struct Runtime {
     pub next_conn_id: u64,
     pub shutdown: bool,
     /// Development-only automation (GLIDE_E2E_AUTO=1).
+    #[cfg(debug_assertions)]
     pub e2e_auto: bool,
     pub trace: bool,
     pub last_trace: &'static str,
@@ -369,6 +373,7 @@ impl Runtime {
             notice_at: None,
             discovered: HashMap::new(),
             pairing: None,
+            pairing_starts: Vec::new(),
             conns: HashMap::new(),
             sessions: HashMap::new(),
             peer_permissions: HashMap::new(),
@@ -394,6 +399,7 @@ impl Runtime {
             tcp_port,
             next_conn_id: 1,
             shutdown: false,
+            #[cfg(debug_assertions)]
             e2e_auto: std::env::var("GLIDE_E2E_AUTO").ok().as_deref() == Some("1"),
             trace: std::env::var("GLIDE_TRACE").ok().as_deref() == Some("1"),
             last_trace: "",
@@ -484,10 +490,10 @@ impl Runtime {
     async fn handle(&mut self, event: Event) -> bool {
         match event {
             Event::PeerSeen(peer) => self.handle_peer_seen(peer),
-            Event::Incoming { addr, established } => self.handle_incoming(addr, established).await,
+            Event::Incoming { addr, established, _slot } => self.handle_incoming(addr, established).await,
             Event::HandshakeFailed { .. } => { record("handshake failed"); false },
             Event::DialResult { addr, mode, result } => self.handle_dial_result(addr, mode, result).await,
-            Event::Message { conn_id, message } => self.handle_message(conn_id, message).await,
+            Event::Message { conn_id, message, _slot } => self.handle_message(conn_id, message).await,
             Event::Disconnected { conn_id, reason } => self.handle_disconnect(conn_id, reason).await,
             Event::Input(input) => self.handle_input(input),
             Event::ClipboardLocal { text, hash } => self.handle_clipboard_local(text, hash),
@@ -703,6 +709,7 @@ impl Runtime {
                     screen_width,
                     screen_height,
                     monitors: monitor_views(&self.peer_monitor_list(&peer.device_id)),
+                    allow_control: peer.allow_control,
                 }
             })
             .collect()
@@ -1166,7 +1173,11 @@ impl Runtime {
     }
 
     pub fn broadcast(&self, message: WireMessage) {
+        let clipboard = matches!(message, WireMessage::Clipboard { .. });
         for id in self.session_conn_ids() {
+            if clipboard && self.peer_clipboard_enabled.get(&id) != Some(&true) {
+                continue;
+            }
             self.send_to(&id, message.clone());
         }
     }
@@ -1374,6 +1385,7 @@ impl Runtime {
             Command::RetryNow => self.retry_now(),
             Command::UpdateSettings { patch } => self.update_settings(patch).await,
             Command::ForgetDevice { device_id } => self.forget_device(&device_id),
+            Command::AllowControl { device_id } => self.allow_control(&device_id),
             Command::DismissNotice { id } => {
                 if self.notice.as_ref().map(|n| n.id == id).unwrap_or(false) {
                     self.clear_notice();
@@ -1429,6 +1441,9 @@ impl Runtime {
         if pairing.invite_id != invite_id {
             return;
         }
+        if now_ms() >= pairing.expires_at {
+            return;
+        }
         if decision == "reject" {
             let peer_id = pairing.peer.device_id.clone();
             self.send_to(&peer_id, WireMessage::PairReject);
@@ -1436,6 +1451,9 @@ impl Runtime {
             self.close_pairing_connection();
             self.sync_stage();
             self.set_notice_key("info", "notice.pairingRejectedByYou", Vec::new(), "Hai rifiutato l'associazione.");
+            return;
+        }
+        if decision != "confirm" {
             return;
         }
         pairing.local_confirmed = true;
@@ -1451,13 +1469,53 @@ impl Runtime {
         }
     }
 
+    fn allow_control(&mut self, device_id: &str) {
+        let Some(peer) = self.store.peer_mut(device_id) else {
+            return;
+        };
+        if peer.allow_control {
+            return;
+        }
+        peer.allow_control = true;
+        let name = peer.name.clone();
+        if let Err(error) = self.store.save(&self.dir) {
+            self.store.peer_mut(device_id).unwrap().allow_control = false;
+            record(format!("could not save control permission: {error:#}"));
+            self.set_notice_key(
+                "warning",
+                "notice.controlSaveFailed",
+                Vec::new(),
+                "Impossibile salvare il permesso di controllo.",
+            );
+            return;
+        }
+        self.set_notice_key(
+            "success",
+            "notice.controlAllowed",
+            vec![name.clone()],
+            format!("Controllo consentito da {name}."),
+        );
+    }
+
     pub fn forget_device(&mut self, device_id: &str) {
         if !self.store.has_peer(device_id) {
             return;
         }
+        let mut updated = self.store.clone();
+        updated.peers.retain(|peer| peer.device_id != device_id);
+        updated.layout.remove(device_id);
+        if let Err(error) = updated.save(&self.dir) {
+            record(format!("could not forget device: {error:#}"));
+            self.set_notice_key(
+                "warning",
+                "notice.forgetSaveFailed",
+                Vec::new(),
+                "Impossibile rimuovere il dispositivo.",
+            );
+            return;
+        }
+        self.store = updated;
         self.close_connection(device_id);
-        self.store.peers.retain(|peer| peer.device_id != device_id);
-        self.store.layout.remove(device_id);
         self.sessions.remove(device_id);
         self.reconnects.remove(device_id);
         self.peer_permissions.remove(device_id);
@@ -1466,12 +1524,12 @@ impl Runtime {
         if self.control.as_ref().and_then(|c| c.target.as_deref()) == Some(device_id) {
             self.control = None;
         }
-        let _ = self.store.save(&self.dir);
         self.go_ready();
         self.set_notice_key("info", "notice.deviceForgotten", Vec::new(), "Dispositivo dimenticato.");
     }
 
     pub fn close_connection(&mut self, device_id: &str) {
+        self.peer_clipboard_enabled.remove(device_id);
         if let Some(conn) = self.conns.remove(device_id) {
             conn.reader_task.abort();
             conn.writer_task.abort();
@@ -1727,6 +1785,7 @@ impl Runtime {
         false
     }
 
+    #[cfg(debug_assertions)]
     async fn e2e_step(&mut self) {
         if self.pairing.is_none() {
             let candidate = self
@@ -1750,6 +1809,10 @@ impl Runtime {
                 }
             }
             Stage::Ready if !self.pending.iter().any(|item| item == "session") => {
+                let ids: Vec<String> = self.store.peers.iter().filter(|peer| !peer.allow_control).map(|peer| peer.device_id.clone()).collect();
+                for id in ids {
+                    self.allow_control(&id);
+                }
                 self.start_remote();
             }
             _ => {}
@@ -1757,6 +1820,7 @@ impl Runtime {
     }
 
     async fn handle_tick(&mut self) -> bool {
+        #[cfg(debug_assertions)]
         if self.e2e_auto {
             self.e2e_step().await;
         }
@@ -2008,7 +2072,7 @@ fn _keep_types_used(_: StoredPeer) {}
 mod pointer_tests {
     use super::*;
     fn movement(conn_id:u64,dx:i32,dy:i32)->Event {
-        Event::Message{conn_id,message:WireMessage::Move{dx,dy}}
+        Event::Message{conn_id,message:WireMessage::Move{dx,dy},_slot:None}
     }
 
     #[tokio::test]
@@ -2017,7 +2081,7 @@ mod pointer_tests {
         let mut queued = None;
         let mut first = movement(1,2,-3);
         tx.send(movement(1,5,-4)).unwrap();
-        tx.send(Event::Message{conn_id:1,message:WireMessage::Button{button:0,down:true}}).unwrap();
+        tx.send(Event::Message{conn_id:1,message:WireMessage::Button{button:0,down:true},_slot:None}).unwrap();
         tx.send(movement(1,2,0)).unwrap();
         tx.send(movement(1,-2,0)).unwrap();
         tx.send(movement(2,-2,0)).unwrap();
@@ -2028,7 +2092,7 @@ mod pointer_tests {
         for (id,x) in [(1,2),(1,-2),(2,-2)] {
             let mut item=next_event(&mut rx,&mut queued).await.unwrap();
             assert_eq!(drain_motion(&mut item,&mut rx,&mut queued),0);
-            assert!(matches!(item,Event::Message{conn_id,message:WireMessage::Move{dx,..}} if conn_id==id && dx==x));
+            assert!(matches!(item,Event::Message{conn_id,message:WireMessage::Move{dx,..},..} if conn_id==id && dx==x));
         }
         assert!(next_event(&mut rx,&mut queued).await.is_none());
     }

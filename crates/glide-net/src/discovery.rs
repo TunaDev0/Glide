@@ -78,7 +78,7 @@ pub fn broadcast_targets(port: u16, allow_loopback: bool) -> Vec<SocketAddr> {
     out
 }
 
-fn is_allowed_source(ip: IpAddr, allow_loopback: bool) -> bool {
+pub fn is_allowed_source(ip: IpAddr, allow_loopback: bool) -> bool {
     match ip {
         IpAddr::V4(v4) => {
             v4.is_private()

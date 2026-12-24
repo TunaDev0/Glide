@@ -48,6 +48,8 @@ export const glide = {
     call<Snapshot>("glide_update_settings", { patch }),
   forgetDevice: (deviceId: string) =>
     call<Snapshot>("glide_forget_device", { deviceId }),
+  allowControl: (deviceId: string) =>
+    call<Snapshot>("glide_allow_control", { deviceId }),
   dismissNotice: (id: string) => call<Snapshot>("glide_dismiss_notice", { id }),
   dismissError: () => call<Snapshot>("glide_dismiss_error"),
   quit: () => call<void>("glide_quit"),

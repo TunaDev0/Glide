@@ -148,6 +148,7 @@ pub struct PairedDeviceView {
     pub screen_width: u32,
     pub screen_height: u32,
     pub monitors: Vec<MonitorView>,
+    pub allow_control: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

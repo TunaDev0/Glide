@@ -11,6 +11,7 @@ export function ReadyView({ snapshot, actions, onOpenSettings }: ViewProps) {
   const peersMissing = snapshot.devices.filter(
     peer => peer.permissions && !allPermissionsGranted(peer.permissions),
   );
+  const pendingControl = snapshot.devices.filter(peer => peer.allowControl === false);
   return (
     <Desk snapshot={snapshot} title={t("ready.title")}
       onMove={(deviceId,x,y)=>void actions.setLayout(deviceId,x,y)}
@@ -25,6 +26,13 @@ export function ReadyView({ snapshot, actions, onOpenSettings }: ViewProps) {
       tool={<Button variant="ghost" icon={<SwapIcon size={15}/>} onClick={()=>void actions.resetLayout()} title={t("ready.resetTitle")}>
         {t("ready.reset")}
       </Button>}>
+        {pendingControl.map(peer => <div className="peer-warning" role="status" key={peer.deviceId}>
+          <strong>{t("ready.controlTitle", [peer.name])}</strong>
+          <span>{t("ready.controlBody")}</span>
+          <Button variant="primary" onClick={()=>void actions.allowControl(peer.deviceId)}>
+            {t("ready.controlAllow")}
+          </Button>
+        </div>)}
         {peersMissing.length>0 && <div className="peer-warning" role="status">
           <strong>{t("ready.peersPermTitle",[peersMissing.map(p=>p.name).join(", ")])}</strong>
           <span>{t("ready.peersPermBody")}</span>
