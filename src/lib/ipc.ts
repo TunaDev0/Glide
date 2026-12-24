@@ -30,6 +30,7 @@ export const glide = {
   cancelPairing: () => call<Snapshot>("glide_cancel_pairing"),
   openPermissionSettings: (kind: string) =>
     call<void>("glide_open_permission_settings", { kind }),
+  dragApp: () => call<void>("glide_drag_app"),
   refreshPermissions: () => call<Snapshot>("glide_refresh_permissions"),
   cancelPermissions: () => call<Snapshot>("glide_cancel_permissions"),
   restartApp: () => call<void>("glide_restart"),

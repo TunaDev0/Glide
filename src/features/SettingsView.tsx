@@ -304,6 +304,7 @@ export function SettingsView({ onSetup, updates, snapshot, actions, onClose, ini
               permissions={snapshot.self.permissions}
               onOpen={openPermission}
               busyKey={busyPerm}
+              onDragApp={snapshot.self.platform!=="windows"?()=>void actions.dragApp().catch(()=>undefined):undefined}
               variant="compact"
             />
             {!allGranted && (

@@ -37,10 +37,10 @@ const it = {
   "searching.back": "Indietro",
   "searching.title": "Trova gli altri computer",
   "searching.lede":
-    "Apri Glide sugli altri computer connessi alla stessa rete.",
+    "Apri Glide sull'altro computer.",
   "searching.permBannerTitle": "Autorizzazioni da completare su questo computer",
   "searching.permBannerBody":
-    "Mancano {0} di 3 autorizzazioni: senza, il controllo remoto non potrà partire.",
+    "Mancano {0} di 3 autorizzazioni.",
   "searching.openSettings": "Apri Impostazioni",
   "searching.pairedAria": "Computer associati",
   "searching.yourComputers": "I tuoi computer",
@@ -58,7 +58,7 @@ const it = {
   "searching.emptyOthersTitle": "Nessun altro computer da associare",
   "searching.emptyTitle": "Nessun computer trovato, per ora",
   "searching.emptyText":
-    "Se il computer non appare, verifica che Glide possa accedere alla rete locale.",
+    "Controlla di essere sulla stessa rete.",
   "searching.pair": "Associa",
   "searching.footVisible": "Visibile come {0} · Computer associati · {1}",
   "searching.secure": "Solo rete locale",
@@ -68,7 +68,7 @@ const it = {
   // Pairing
   "pairing.title": "Conferma l'associazione",
   "pairing.lede":
-    "Stai collegando questo computer con {0}. Verifica che il codice qui sotto sia identico sull'altro schermo, poi conferma su entrambi i computer.",
+    "Il codice deve essere uguale su {0}.",
   "pairing.codeLabel": "Codice di verifica",
   "pairing.codeAria": "Codice di verifica: {0}",
   "pairing.expired": "Codice scaduto",
@@ -82,7 +82,7 @@ const it = {
   "pairing.waitingPeer": "In attesa che {0} confermi…",
   "pairing.cancel": "Annulla associazione",
   "pairing.foot":
-    "Connessione cifrata con TLS 1.3 · il codice deriva da questa sessione e non viene mai inviato in rete.",
+    "Connessione cifrata",
 
   // Permissions
   "permissions.titleStart": "Manca poco per iniziare",
@@ -97,6 +97,7 @@ const it = {
   "permissions.restart": "Riavvia Glide",
   "permissions.cancel": "Annulla",
   "permissionChecklist.granted": "Concesso",
+  "permissionChecklist.drag": "Trascina nell'elenco delle impostazioni",
   "permissionChecklist.open": "Apri",
   "permission.accessibility.label": "Accessibilità",
   "permission.accessibility.description":
@@ -350,10 +351,10 @@ const en: Record<TranslationKey, string> = {
   "searching.back": "Back",
   "searching.title": "Find the other computers",
   "searching.lede":
-    "Open Glide on the other computers on this network.",
+    "Open Glide on the other computer.",
   "searching.permBannerTitle": "Permissions to complete on this computer",
   "searching.permBannerBody":
-    "{0} of 3 permissions missing: remote control can't start without them.",
+    "{0} of 3 permissions missing.",
   "searching.openSettings": "Open Settings",
   "searching.pairedAria": "Paired computers",
   "searching.yourComputers": "Your computers",
@@ -371,7 +372,7 @@ const en: Record<TranslationKey, string> = {
   "searching.emptyOthersTitle": "No other computers to pair",
   "searching.emptyTitle": "No computers found yet",
   "searching.emptyText":
-    "If the computer doesn’t appear, check that Glide has access to the local network.",
+    "Check that you are on the same network.",
   "searching.pair": "Pair",
   "searching.footVisible": "Visible as {0} · Paired computers · {1}",
   "searching.secure": "Local network only",
@@ -380,7 +381,7 @@ const en: Record<TranslationKey, string> = {
 
   "pairing.title": "Confirm pairing",
   "pairing.lede":
-    "You're connecting this computer with {0}. Check that the code below matches the one on the other screen, then confirm on both computers.",
+    "The code must match on {0}.",
   "pairing.codeLabel": "Verification code",
   "pairing.codeAria": "Verification code: {0}",
   "pairing.expired": "Code expired",
@@ -394,7 +395,7 @@ const en: Record<TranslationKey, string> = {
   "pairing.waitingPeer": "Waiting for {0} to confirm…",
   "pairing.cancel": "Cancel pairing",
   "pairing.foot":
-    "Connection encrypted with TLS 1.3 · the code derives from this session and is never sent over the network.",
+    "Encrypted connection",
 
   "permissions.titleStart": "Almost ready to start",
   "permissions.title": "Allow Glide to control this computer",
@@ -408,6 +409,7 @@ const en: Record<TranslationKey, string> = {
   "permissions.restart": "Restart Glide",
   "permissions.cancel": "Cancel",
   "permissionChecklist.granted": "Granted",
+  "permissionChecklist.drag": "Drag into the list in System Settings",
   "permissionChecklist.open": "Open",
   "permission.accessibility.label": "Accessibility",
   "permission.accessibility.description":

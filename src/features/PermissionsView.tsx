@@ -56,6 +56,7 @@ export function PermissionsView({ snapshot, actions }: ViewProps) {
         permissions={snapshot.self.permissions}
         onOpen={open}
         busyKey={busyKey}
+        onDragApp={snapshot.self.platform!=="windows"?()=>void actions.dragApp().catch(()=>undefined):undefined}
         variant="full"
       />
 

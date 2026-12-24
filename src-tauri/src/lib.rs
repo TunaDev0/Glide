@@ -82,6 +82,33 @@ async fn glide_cancel_pairing(state: State<'_, AppState>) -> Result<Snapshot, St
     dispatch(&state, Command::CancelPairing).await
 }
 
+/// Starts a native drag of Glide.app so it can be dropped into the Privacy list.
+#[tauri::command]
+fn glide_drag_app(window: tauri::WebviewWindow) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let bundle = exe.ancestors().nth(3).map(|p| p.to_path_buf()).ok_or("bundle not found")?;
+        if bundle.extension().and_then(|e| e.to_str()) != Some("app") {
+            return Err("not running from an app bundle".into());
+        }
+        let icon = bundle.join("Contents/Resources/icon.icns");
+        drag::start_drag(
+            &window,
+            drag::DragItem::Files(vec![bundle]),
+            drag::Image::File(icon),
+            |_, _| {},
+            Default::default(),
+        )
+        .map_err(|e| e.to_string())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = window;
+        Ok(())
+    }
+}
+
 #[tauri::command]
 async fn glide_open_permission_settings(kind: String) -> Result<(), String> {
     crate::platform::request_permission(&kind);
@@ -435,6 +462,7 @@ pub fn run() {
             glide_respond_pairing,
             glide_cancel_pairing,
             glide_open_permission_settings,
+            glide_drag_app,
             glide_refresh_permissions,
             glide_cancel_permissions,
             glide_restart,

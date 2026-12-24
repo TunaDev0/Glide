@@ -119,7 +119,7 @@ function baseSnapshot(): Snapshot {
     ],
     pending: [],
     notice: null,
-    version: "1.5.4",
+    version: "1.5.5",
     updatedAt: Date.now(),
   };
 }
@@ -312,6 +312,7 @@ export const demoApi = {
       "demo.openPermissionSettings",
     );
   },
+  async dragApp(): Promise<void> {},
   async refreshPermissions(): Promise<Snapshot> {
     return current;
   },

@@ -2,13 +2,14 @@ import type { PermissionKey, Permissions } from "../lib/types";
 import { PERMISSION_ORDER } from "../lib/types";
 import { useI18n } from "../lib/i18n";
 import { Button } from "./ui";
-import { CheckIcon } from "./Icons";
+import { CheckIcon, MonitorIcon } from "./Icons";
 
 interface PermissionChecklistProps {
   permissions: Permissions;
   onOpen: (key: PermissionKey) => void;
   variant?: "full" | "compact";
   busyKey?: PermissionKey | null;
+  onDragApp?: () => void;
 }
 
 export function PermissionChecklist({
@@ -16,9 +17,12 @@ export function PermissionChecklist({
   onOpen,
   variant = "full",
   busyKey = null,
+  onDragApp,
 }: PermissionChecklistProps) {
   const { t } = useI18n();
+  const missing = PERMISSION_ORDER.some((key) => !permissions[key]);
   return (
+    <>
     <ul className={`perm-list perm-list--${variant}`}>
       {PERMISSION_ORDER.map((key, index) => {
         const granted = permissions[key];
@@ -61,5 +65,14 @@ export function PermissionChecklist({
         );
       })}
     </ul>
+    {onDragApp && missing && (
+      <div className="perm-drag" role="img" aria-label={t("permissionChecklist.drag")}
+        onMouseDown={(e) => { if (e.button === 0) onDragApp(); }}>
+        <span className="perm-drag-icon" aria-hidden="true"><MonitorIcon size={18} /></span>
+        <strong>Glide</strong>
+        <span>{t("permissionChecklist.drag")}</span>
+      </div>
+    )}
+    </>
   );
 }

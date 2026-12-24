@@ -1,0 +1,454 @@
+/* Glide theme: graphite, one white action, lime only for live state. */
+
+:root {
+  color-scheme: dark;
+  --bg: #0d0f13;
+  --surface: #14171d;
+  --surface-2: #1a1e26;
+  --surface-3: #252a36;
+  --ink: #f5f6f8;
+  --ink-2: #bcc0ca;
+  --muted: #8d929e;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.17);
+  --accent: #f3f4f6;
+  --accent-hover: #ffffff;
+  --accent-soft: rgba(255, 255, 255, 0.08);
+  --on-accent: #0d0f13;
+  --live: #c9f43f;
+  --self: #8fa8f0;
+  --peer: #e39a78;
+  --ok: #4fe0a0;
+  --ok-soft: rgba(79, 224, 160, 0.14);
+  --warn: #ffc857;
+  --warn-soft: rgba(255, 200, 87, 0.14);
+  --danger: #ff7081;
+  --danger-soft: rgba(255, 112, 129, 0.14);
+  scrollbar-color: #3a3f4b transparent;
+}
+
+body,
+.titlebar,
+.roster,
+.setup aside {
+  background: var(--bg);
+}
+
+::selection {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.view--searching.view,
+.workspace.view,
+.setup,
+.workspace > .view,
+.map-panel {
+  background: var(--surface);
+}
+
+.titlebar {
+  border-bottom: 1px solid var(--line);
+}
+
+.roster,
+.setup aside {
+  border-right: 1px solid var(--line);
+}
+
+/* Buttons: one white primary, quiet secondary. */
+.btn {
+  border-radius: 11px;
+  font-weight: 600;
+}
+
+.btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn--primary .spinner {
+  border-color: rgba(13, 15, 19, 0.25);
+  border-top-color: var(--on-accent);
+}
+
+.btn--secondary {
+  background: var(--surface-2);
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+
+.btn--secondary:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.btn--danger {
+  background: var(--danger-soft);
+  border-color: transparent;
+  color: var(--danger);
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: rgba(255, 112, 129, 0.22);
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.guide-line button:focus-visible,
+.setup :is(input, select):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Fields and switches */
+input,
+select {
+  background: var(--bg);
+  color: var(--ink);
+  border-color: var(--line-2);
+}
+
+.setup input,
+.setup select {
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+}
+
+.toggle {
+  background: var(--surface-3);
+  border: 1px solid var(--line-2);
+}
+
+.toggle.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.toggle-knob {
+  background: var(--muted);
+}
+
+.toggle.is-on .toggle-knob {
+  background: var(--on-accent);
+}
+
+/* Surfaces */
+.device-row,
+.code-card,
+.paired-card {
+  box-shadow: none;
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+
+.discovery-grid .device-row {
+  background: transparent;
+}
+
+.device-row:focus-within,
+.device-row:hover {
+  border-color: var(--line-2);
+  background: var(--surface-2);
+}
+
+.discovery-grid .empty {
+  background: var(--bg);
+}
+
+.banner,
+.note,
+.peer-warning {
+  border-radius: 12px;
+}
+
+.tag {
+  background: var(--surface-3);
+  color: var(--ink-2);
+}
+
+/* Titlebar and brand */
+.brand-mark {
+  color: var(--ink);
+}
+
+.demo-chip {
+  background: var(--surface-2);
+  border-color: var(--line-2);
+  color: var(--muted);
+}
+
+/* Roster */
+.roster-list button.roster-item:hover {
+  background: var(--surface-2);
+}
+
+.roster-list button[aria-pressed="true"] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.roster-list b {
+  border: 0;
+  border-radius: 9px;
+  width: 32px;
+  height: 32px;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.roster-list .roster-entry:first-child b,
+.roster-list [aria-pressed="true"] b {
+  background: var(--self);
+  color: var(--on-accent);
+}
+
+.roster-list [aria-pressed="true"]:not(:first-child) b {
+  background: var(--peer);
+}
+
+.roster-list small {
+  color: var(--muted);
+}
+
+/* Desk: flat panels, device colour on the border. */
+.map-panel .desk-scroll {
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1.2px) center / 22px 22px,
+    #0f1217;
+  border-block: 1px solid var(--line);
+}
+
+.desk.is-editable {
+  background-color: transparent;
+}
+
+.workspace .desk-monitors {
+  filter: none;
+}
+
+.workspace .desk-monitor,
+.workspace .is-win .desk-monitor,
+.workspace .is-self .desk-monitor {
+  background: var(--bg);
+  border: 1.5px solid var(--peer);
+  border-radius: 8px;
+}
+
+.workspace .is-self .desk-monitor {
+  border-color: var(--self);
+}
+
+.workspace .screen-number {
+  color: var(--ink);
+  text-shadow: none;
+}
+
+.workspace .is-selected .desk-monitors {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.workspace .desk-tile-meta span {
+  color: var(--muted);
+}
+
+.workspace .desk-tile.is-live .desk-monitor {
+  border-color: var(--live);
+}
+
+.workspace .desk-tile.is-live .desk-tile-dot {
+  background: var(--live);
+  border-color: var(--surface);
+}
+
+.workspace .desk-tile.is-live .screen-number::after {
+  background: var(--live);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+
+.workspace .desk-tile.is-dragging .desk-monitors {
+  filter: none;
+}
+
+.map-zoom {
+  background: var(--surface-2);
+  border-color: var(--line-2);
+}
+
+.map-zoom button {
+  color: var(--ink-2);
+}
+
+.map-panel > footer {
+  background: var(--surface);
+}
+
+.workspace .desk-hint,
+.session-hint {
+  color: var(--muted);
+}
+
+kbd,
+.shortcut kbd {
+  background: var(--surface-3);
+  border: 1px solid var(--line-2);
+  border-bottom-width: 2px;
+  color: var(--ink);
+}
+
+/* Pairing code */
+.code-tile {
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.code-progress {
+  background: var(--surface-3);
+}
+
+.code-progress-fill {
+  background: var(--accent);
+}
+
+/* Setup wizard */
+.setup aside {
+  background: var(--surface-2);
+}
+
+.crossing svg {
+  filter: none;
+}
+
+.crossing strong,
+.setup-top {
+  color: var(--ink-2);
+}
+
+.setup aside p {
+  color: var(--muted);
+}
+
+.setup progress::-webkit-progress-bar {
+  background: var(--surface-3);
+}
+
+.setup progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.guide-line {
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+/* Live state is the only lime. */
+.live-dot.is-on,
+.phase-label--live .phase-dot,
+.scan-pulse {
+  background: var(--live);
+}
+
+::-webkit-progress-value {
+  background: var(--accent);
+}
+
+/* Fixes after first render */
+.banner--warn {
+  background: var(--warn-soft);
+  border-color: transparent;
+}
+
+.banner--warn .banner-body strong,
+.banner--warn .banner-icon {
+  color: var(--warn);
+}
+
+.banner--warn .banner-body span {
+  color: var(--ink-2);
+}
+
+.view--pairing .view-head--center {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.view--pairing .view-head--center .lede {
+  margin-left: 0;
+  max-width: none;
+}
+
+.device-tile {
+  background: var(--surface-3);
+  border-color: transparent;
+  color: var(--ink-2);
+}
+
+.device-tile--local {
+  background: var(--self);
+  color: var(--on-accent);
+}
+
+.workspace .view-head--center {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.workspace .view-head--center .lede,
+.workspace .view--error .lede {
+  margin-left: 0;
+  text-align: left;
+  max-width: 60ch;
+}
+
+.error-tips li::before {
+  background: var(--muted);
+}
+
+/* Draggable app chip for the Privacy list */
+.perm-drag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line-2);
+  border-radius: 12px;
+  color: var(--ink-2);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.perm-drag:active {
+  cursor: grabbing;
+}
+
+.perm-drag-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.perm-drag strong {
+  color: var(--ink);
+}

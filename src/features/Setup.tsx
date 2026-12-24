@@ -8,27 +8,13 @@ import type { ViewProps } from "./types";
 function Crossing({name}: {name:string}) {
   return <div className="crossing" aria-hidden="true">
     <svg viewBox="0 0 360 200" fill="none">
-      <defs>
-        <linearGradient id="sea" x2="1" y2="1">
-          <stop stopColor="#0d4459"/><stop offset="1" stopColor="#00a698"/>
-        </linearGradient>
-        <clipPath id="screens">
-          <rect x="14" y="46" width="146" height="97" rx="6"/>
-          <rect x="181" y="26" width="168" height="110" rx="6"/>
-        </clipPath>
-      </defs>
-      <path d="M253 134h24l3 24h-30z" fill="#8fb5b5"/>
-      <path stroke="#52787b" strokeWidth="5" strokeLinecap="round" d="M236 159h58"/>
-      <rect x="178" y="23" width="174" height="116" rx="9" stroke="#183a44" strokeWidth="4"/>
-      <rect x="11" y="43" width="152" height="104" rx="9" stroke="#183a44" strokeWidth="4"/>
-      <g clipPath="url(#screens)">
-        <path fill="url(#sea)" d="M0 0h360v160H0z"/>
-        <path fill="#50e5c4" d="M0 92Q92 162 215 80T370 52V160H0"/>
-        <path fill="#10938e" d="M0 118Q120 174 222 99T370 85V160H0"/>
-        <path fill="#096473" d="M90 160Q164 151 245 112T370 94V160"/>
-      </g>
-      <path fill="#98b9bd" d="M1 146h172q-2 10-14 10H15Q3 156 1 146"/>
-      <path className="traveler" fill="white" stroke="#13383c" strokeWidth="2" strokeLinejoin="round" d="M0 0l32-13-12 33-5-11-9 10-5-5 10-10z"/>
+      <rect x="14" y="46" width="146" height="97" rx="9" fill="#0d0f13" stroke="#8fa8f0" strokeWidth="3"/>
+      <rect x="181" y="26" width="168" height="110" rx="9" fill="#0d0f13" stroke="#e39a78" strokeWidth="3"/>
+      <path stroke="#3a3f4b" strokeWidth="5" strokeLinecap="round" d="M236 159h58M87 160h0"/>
+      <path stroke="#3a3f4b" strokeWidth="3" d="M265 136v23"/>
+      <path stroke="url(#trail)" strokeWidth="3" strokeLinecap="round" d="M60 96H196"/>
+      <defs><linearGradient id="trail" x1="60" x2="196" gradientUnits="userSpaceOnUse"><stop stopColor="#c9f43f" stopOpacity="0"/><stop offset="1" stopColor="#c9f43f"/></linearGradient></defs>
+      <path className="traveler" fill="#c9f43f" stroke="#0d0f13" strokeWidth="2" strokeLinejoin="round" d="M0 0l32-13-12 33-5-11-9 10-5-5 10-10z"/>
     </svg>
     <strong>{name}</strong>
   </div>
@@ -110,7 +96,7 @@ export function Setup({snapshot,actions,finish}:Props){
           </div>)}
         {step===2 && <>
           <p>{granted?say("I permessi sono attivi. Apri Glide anche sull’altro computer e usa la stessa rete.","Permissions are ready. Open Glide on the other computer on the same network."):say("Abilita Glide nelle impostazioni di macOS, poi torna qui per verificare.","Enable Glide in macOS settings, then return here to verify.")}</p>
-          {snapshot.self.platform!=="windows"&&<PermissionChecklist variant="compact" permissions={permissions} onOpen={open}/>}
+          {snapshot.self.platform!=="windows"&&<PermissionChecklist variant="compact" permissions={permissions} onOpen={open} onDragApp={()=>void actions.dragApp().catch(()=>undefined)}/>}
         </>}
         {error&&<p role="alert">{say("Operazione non riuscita. Riprova.","Couldn’t complete this step. Try again.")}</p>}
       </section>

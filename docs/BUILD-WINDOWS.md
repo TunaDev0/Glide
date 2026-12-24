@@ -40,7 +40,7 @@ npm run tauri -- build --bundles nsis
 Al termine trovi (dalla radice `C:\glide-app`):
 
 - l'eseguibile: `target\release\glide.exe`
-- l'installer: `target\release\bundle\nsis\Glide_1.5.4_x64-setup.exe`
+- l'installer: `target\release\bundle\nsis\Glide_1.5.5_x64-setup.exe`
 
 Puoi installare dall'installer (consigliato) oppure copiare `glide.exe` e avviarlo direttamente.
 
